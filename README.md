@@ -48,5 +48,6 @@ This project develops an LLM-assisted data science pipeline to predict hourly el
 - `slides.pdf`: Final presentation
 
 ## Google Colab
-Link to be added.
+[(https://colab.research.google.com/drive/1Lq9TH6DRUE7Zf7VX6QXS9Zr4PKXOp9xG?usp=sharing)](https://colab.research.google.com/drive/1Lq9TH6DRUE7Zf7VX6QXS9Zr4PKXOp9xG)
+
 
