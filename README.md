@@ -33,7 +33,7 @@ This project develops an LLM-assisted data science pipeline to predict hourly el
 
 ## LLMs
 - ChatGPT (GPT-6.2)
-- Google Gemini (version to be confirmed)
+- Google Gemini 
 
 ## Team Members
 - Farhan Ali Khan
