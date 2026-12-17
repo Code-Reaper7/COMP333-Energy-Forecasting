@@ -182,45 +182,53 @@ After the CSV block you may add a brief (max 10 lines) explanation of your appro
 
 ## 2. Response (verbatim)
 
-```
+```csv
 row_id,prediction
-1,145.00
-2,91.00
-3,39.00
-4,63.00
-5,112.00
+1,160.00
+2,88.00
+3,50.00
+4,68.00
+5,118.00
 6,49.00
-7,110.00
-8,115.00
-9,75.00
-10,48.00
-11,36.00
-12,85.00
-13,62.00
-14,115.00
-15,56.00
+7,90.00
+8,123.00
+9,105.00
+10,47.00
+11,43.00
+12,77.00
+13,61.00
+14,120.00
+15,55.00
 16,40.00
-17,57.00
-18,96.00
-19,44.00
-20,61.00
-21,64.00
-22,105.00
-23,132.00
-24,23.00
-25,61.00
-26,52.00
-27,76.00
-28,91.00
-29,28.00
-30,72.00
+17,50.00
+18,105.00
+19,43.00
+20,56.00
+21,62.00
+22,125.00
+23,129.00
+24,33.00
+25,50.00
+26,53.00
+27,57.00
+28,109.00
+29,33.00
+30,76.00
 ```
 
-Approach: Estimates are based on the supplied training-period statistics, particularly substation-specific hourly and monthly patterns, temperature sensitivity, and recent consumption (lag_1, lag_24, lag_168, and rolling mean). Recent lags receive substantial weight because electricity consumption is temporally autocorrelated. Predictions are adjusted for weather and seasonal demand. All values are independent estimates, not actual withheld targets.
+Approach and assumptions:
+
+- Used the substation-specific monthly and hourly historical averages as baseline estimates.
+- Incorporated lag_1, lag_24, lag_168 and roll_mean_168h to capture recent consumption patterns.
+- Adjusted estimates for outdoor temperature using the historical temperature-bin statistics.
+- Considered differences between substations A, B and C.
+- Accounted for weekday/weekend and holiday indicators where relevant.
+- Avoided treating extreme historical maximum values as representative consumption.
+- All 30 values are independent estimates, not recovered actual targets.
 
 ## 3. Validation notes (added after the response)
 
 - Parsed with `src/llm_prediction.py` (`parse_direct_predictions()`): 30/30 rows, row_id 1-30 in order, one numeric prediction per row, no duplicates or missing values.
-- Predictions span 23.00–145.00 (mean 73.43) against actual held-out values 21.38–132.33 (mean 70.50), so the response is on the target's scale. All 30 answers are explicit point estimates; the reply states that the predictions are "independent estimates, not actual withheld targets".
-- On the 30 shared evaluation records: **RMSE 9.6868**, MAE 7.5765, mean bias +2.93, max abs error 23.40 (substation RMSE: A 8.80, B 8.45, C 11.52). Same records: baseline 38.8619, Issue #3 final pipeline 6.9423, Gemini 6.4716.
-- The stated approach (weighting `lag_1`, `lag_24`, `lag_168` and the 168h rolling mean, plus weather/seasonal adjustment) is consistent with the 25 input columns supplied; the response did not claim to know the withheld targets.
+- Predictions span 33.00–160.00 (mean 75.83) against actual held-out values 21.38–132.33 (mean 70.50), so the response is on the target's scale. All 30 answers are explicit point estimates; the reply states that the predictions are "independent estimates, not recovered actual targets".
+- On the 30 shared evaluation records: **RMSE 13.7160**, MAE 10.5804, mean bias +5.33, max abs error 31.67 (substation RMSE: A 15.17, B 6.43, C 17.11). Same records: baseline 38.8619, Issue #3 final pipeline 6.9423, Gemini 6.1746.
+- The stated approach (starting from substation-specific monthly/hourly averages, incorporating `lag_1`, `lag_24`, `lag_168` and `roll_mean_168h`, and adjusting for temperature, substation and calendar effects) is consistent with the 25 input columns supplied; the response did not claim to know the withheld targets.
