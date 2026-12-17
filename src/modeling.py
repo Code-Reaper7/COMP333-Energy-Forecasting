@@ -19,22 +19,54 @@ RANDOM_STATE = 4022
 RESULTS_DIR = Path("results")
 RESULTS_PATH = RESULTS_DIR / "model_comparison.csv"
 
-DATA_PATH = Path("src/mock_data.csv")
-
 TARGET = "total_energy_consumed"
 TIME_COL = "timestamp_local"
 SUBSTATION_COL = "substation"
 
-TRAIN_END = pd.Timestamp("2023-07-01")
-VAL_END = pd.Timestamp("2024-01-01")
+TRAIN_END = pd.Timestamp("2024-01-01")
+VAL_END = pd.Timestamp("2024-04-01")
+
+AUDIT_CSV = Path("results/selected_features.csv")
+FALLBACK_CSV = Path("src/issue4_model_input.csv")
+
+try:
+    from src.feature_selection import load_selected_data as _load_selected_data
+    
+except ImportError:
+    _load_selected_data = None
+
+def resolve_fallback(data_path_csv):
+    
+    if data_path_csv.exists():
+        return data_path_csv
+    else:
+        raise FileNotFoundError(f"Backup csv file not found at: {data_path_csv}")
 
 @cache
-def read_all():
+def read_all(audit_path: Path = AUDIT_CSV, fallback_path: Path = FALLBACK_CSV):
     
-    df = pd.read_csv(DATA_PATH, parse_dates=[TIME_COL])
+    if _load_selected_data is not None and audit_path.exist():
+        df, _ = _load_selected_data(path=str(audit_path))
+        df = df.copy()
+        df[TIME_COL] = pd.to_datetime(df[TIME_COL])
+        
+        print("Using issue #4 function")
+        
+    else:
+        
+        csv_path = resolve_fallback(fallback_path)
+        df = pd.read_csv(csv_path, parse_dates=[TIME_COL])
+        # feature_cols = [c for c in df.columns if c not in (TARGET, TIME_COL)]
+        
+        print("Using backup csv file")
+    
     df = df.sort_values([TIME_COL, SUBSTATION_COL]).reset_index(drop=True)
-    d = pd.get_dummies(df[SUBSTATION_COL], prefix="substation", drop_first=True, dtype=int)
-    return pd.concat([df, d], axis=1)
+    return df #, list(feature_cols)
+
+    # df = pd.read_csv(DATA_PATH, parse_dates=[TIME_COL])
+    # df = df.sort_values([TIME_COL, SUBSTATION_COL]).reset_index(drop=True)
+    # d = pd.get_dummies(df[SUBSTATION_COL], prefix="substation", drop_first=True, dtype=int)
+    # return pd.concat([df, d], axis=1)
 
 def load_split(split, with_meta=False):
 
@@ -125,7 +157,7 @@ def evaluate(info, splits):
         "params": str(info["params"]),
         "duration": round(time.time() - start, 2),
     }
-
+    
     for split, (X, y) in splits.items():
         
         for metric, value in compute_metrics(y, model.predict(X)).items():
@@ -155,7 +187,7 @@ def run_issue_5():
     results_df = pd.DataFrame(results).sort_values("val_rmse", ascending=True)
     results_df.to_csv(RESULTS_PATH, index=False)
     
-    print("\nBest candidate:\t", results[0]['name'])
+    print("\nBest candidate:\t", results_df.iloc[0]["name"])
 
 if __name__ == "__main__":
 

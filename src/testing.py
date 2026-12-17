@@ -4,26 +4,35 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import pandas as pd
 
-from modeling import (MODELS, RESULTS_DIR, SUBSTATION_COL, TIME_COL, build_model, compute_metrics, load_split)
+from modeling import (MODELS, RESULTS_DIR, RESULTS_PATH, SUBSTATION_COL, TIME_COL, build_model, compute_metrics, load_split)
 
 # --- CODE ---
 
-FINAL_MODEL_NAME = "GB_conservative_subsample"
 BASELINE_RMSE = None
 
 RESULTS_DIR = Path("results")
 FIGURES_DIR = RESULTS_DIR / "figures"
 
-def train_final_model():
+def best_model_name():
     
+    comparison = pd.read_csv(RESULTS_PATH)
+    
+    print(f"Best Model from modeling: {comparison.sort_values('val_rmse').iloc[0]['name']}")
+    
+    return comparison.sort_values("val_rmse").iloc[0]["name"]
+
+def train_final_model():
+
     X_train, y_train = load_split("train")
     X_val, y_val = load_split("val")
+    
+    name = best_model_name()
     
     X = pd.concat([X_train, X_val])
     y = pd.concat([y_train, y_val])
 
-    info = next(m for m in MODELS if m["name"] == FINAL_MODEL_NAME)
-    
+    info = next(m for m in MODELS if m["name"] == name)
+    print(f"Training model {info['name']}")
     model = build_model(info)
     model.fit(pd.concat([X_train, X_val]), pd.concat([y_train, y_val]))
     
@@ -82,7 +91,9 @@ def run_issue_5_testing():
     model, info = train_final_model()
     X_test, y_test, meta = load_split("test", with_meta=True)
 
+    print(f"Testing the model..")
     preds = meta.assign(actual=y_test, predicted=model.predict(X_test))
+    
     preds["error"] = preds["predicted"] - preds["actual"]
     preds.to_csv(RESULTS_DIR / "test_predictions.csv", index=False)
 
