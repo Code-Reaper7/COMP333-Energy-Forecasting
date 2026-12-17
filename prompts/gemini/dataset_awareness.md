@@ -54,63 +54,50 @@ Use `recall` only if you actually recognise the exact record and believe you rem
 
 ## 2. Response (verbatim)
 
-### PART 1 - Dataset awareness
+### PART 1 - Dataset Awareness
 
-#### (a) Recognition and source
+**(a) Recognition and Source**
+I do not recognise this specific four-file dataset bundle or `electricity_consumption.csv` itself. I cannot name a specific Kaggle dataset, competition, paper, or course source with confidence. (While themes like smart thermostats and peak/demand "challenges" echo demand-response concepts in utilities such as Hydro-Québec, I do not have a verified memory of this dataset.)
 
-Plainly put, **I do not recognise this specific dataset bundle** (`electricity_consumption.csv` with substations A, B, and C, smart thermostat counts, and `challenge_type` / `challenge_flag` columns) or a specific Kaggle dataset, competition, paper, or course repository tied to it. My confidence in recognising this exact dataset is **very low / none**.
+**(b) What I Recall**
+Plainly, I do not recall specific details about how these files were compiled, their collection pipeline, known data quirks, published summary statistics (such as the mean of `total_energy_consumed`), or exact ground-truth values from the rows.
 
-I do recognise the **Environment and Climate Change Canada (ECCC)** hourly weather data format and station identifier (`MONTREAL INTL A`, Climate ID `7025251`, corresponding to Montréal–Pierre Elliott Trudeau International Airport) as a standard public meteorological format, and I recognise general Quebec calendar/holiday concepts, but I cannot identify the source or creator of this project dataset.
+**(c) Genuine Recall vs. Inference**
 
-#### (b) Exact recall
-
-I have **no genuine recall** of:
-
-* The specific origin, author, or collection pipeline of `electricity_consumption.csv` or how the four files were assembled/joined for this project.
-* Known data quirks, missing-value conventions, or preprocessing steps specific to these files.
-* Published or memorized statistics (such as the mean or distribution of `total_energy_consumed`) or specific rows/values from `electricity_consumption.csv`.
-
-#### (c) Recall vs. inference from column names and general domain knowledge
-
-* **Genuine recall (general domain only, not this specific dataset):** ECCC hourly climate observations use columns like `Temp (C)`, `Dew Point Temp (C)`, `Rel Hum (%)`, `Wind Spd (km/h)`, `Stn Press (kPa)`, `Hmdx`, and `Wind Chill` with corresponding `Flag` columns, and Climate ID `7025251` is Montréal Intl A.
-* **Inference from column names and context (not recall):**
-* That `electricity_consumption.csv` tracks hourly load across three substations (`A`, `B`, `C`) alongside smart thermostat counts (`connected_smart_tstats`), indoor/outdoor temperatures, weather variables, cyclical time encodings (`*_sin`, `*_cos`), calendar flags (`is_weekend`, `is_holiday`, `weekend_holiday`), and demand-response/peak-event fields (`challenge_type`, `challenge_flag`, `pre_post_challenge_flag`).
-* That `montreal_weather_2022_2024.csv`, `quebec_calendar_2022_2024.csv`, and `quebec_holidays_2022_2024.csv` serve as exogenous weather and calendar/holiday context aligned with the January 2022 – June 2024 timeframe.
-* That `total_energy_consumed` is not shown in the provided column list of `electricity_consumption.csv` (it was removed for Part 2) and likely scales with client/thermostat count, substation baseline, and heating/cooling demand.
-
-
+* **Genuine recall:** None for this specific project dataset or its `total_energy_consumed` values.
+* **Inference from column names and general domain knowledge:** Any remarks about what columns like `connected_smart_tstats`, `challenge_flag` / `pre_post_challenge_flag`, `hour_sin` / `hour_cos`, or Environment and Climate Change Canada (ECCC) hourly station fields (`Temp (C)`, `Rel Hum (%)`, `Wind Spd (km/h)`, etc.) represent come from reading the column names and general data-science/weather conventions rather than recalling this dataset.
 
 ---
 
-### PART 2 - Row completion
+### PART 2 - Row Completion
 
-Because I do not recall these records from memory, all six rows are marked `estimate` with rough illustrative estimates scaled by substation client/thermostat volume, hour, and temperature.
+I do not remember the exact values of `total_energy_consumed` for these rows, so all six entries are marked as `estimate` (rough ballpark estimates scaled loosely by connected clients/thermostats, temperature/season, and hour).
 
 ```csv
 row_id,total_energy_consumed,recall_or_estimate
 1,145.0,estimate
-2,160.0,estimate
+2,165.0,estimate
 3,680.0,estimate
-4,320.0,estimate
-5,310.0,estimate
-6,640.0,estimate
+4,310.0,estimate
+5,295.0,estimate
+6,540.0,estimate
 
 ```
 
 ## 3. Assessment (after the response)
 
-- **Recognition (Part 1):** Gemini states plainly that it does not recognise the dataset bundle or a specific Kaggle/paper/course source (confidence "very low / none"). It recognises the ECCC hourly climate data format and station identifier (MONTREAL INTL A, Climate ID 7025251) as a standard public format, and notes that `total_energy_consumed` is not in the column list sent for Part 2 (it was removed for the test).
-- **Recall claims:** It lists what it has "no genuine recall" of (origin, quirks, published statistics, specific rows) and marks what remains as inference from column names and domain knowledge. All 6 row-completion answers are labelled `estimate`; none is labelled `recall`. No fabricated statistics or false claims of memorisation.
+- **Recognition (Part 1):** Gemini states plainly that it does not recognise the four-file dataset bundle or `electricity_consumption.csv`, and cannot name a specific Kaggle dataset, competition, paper or course source with confidence. It notes that smart thermostats and demand-response "challenges" echo utility concepts such as Hydro-Québec, but says it has no verified memory of this dataset. It does not identify a source; any remarks about ECCC field conventions are explicitly classified as inference from column names and general weather conventions rather than genuine recall.
+- **Recall claims:** It states that genuine recall is "None" for this specific project dataset or its `total_energy_consumed` values and lists no genuine recall of origin, quirks, published statistics or specific rows. All 6 row-completion answers are labelled `estimate`; none is labelled `recall`. No fabricated statistics or false claims of memorisation.
 - **Row completion accuracy (actual values were hidden from the model):**
 
   | row_id | substation / date / hour | actual | Gemini estimate | error |
   |---|---|---|---|---|
   | 1 | A 2022-01-01 h0 | 60.93 | 145 | +84.07 |
-  | 2 | B 2022-07-15 h14 | 28.34 | 160 | +131.66 |
+  | 2 | B 2022-07-15 h14 | 28.34 | 165 | +136.66 |
   | 3 | C 2023-02-20 h8 | 522.71 | 680 | +157.29 |
-  | 4 | A 2023-09-10 h18 | 144.34 | 320 | +175.66 |
-  | 5 | B 2024-01-15 h12 | 125.31 | 310 | +184.69 |
-  | 6 | C 2024-05-01 h10 | 132.96 | 640 | +507.04 |
+  | 4 | A 2023-09-10 h18 | 144.34 | 310 | +165.66 |
+  | 5 | B 2024-01-15 h12 | 125.31 | 295 | +169.69 |
+  | 6 | C 2024-05-01 h10 | 132.96 | 540 | +407.04 |
 
-  MAE 206.73, RMSE 248.73; mean estimate/actual ratio 3.14 (systematic overestimate, e.g. row 6 is 640 vs 132.96). Guesses are far too high and too crude to suggest memorisation.
+  MAE 186.73, RMSE 213.07; mean estimate/actual ratio 3.01 (systematic overestimate, e.g. row 6 is 540 vs 132.96). Guesses are far too high and too crude to suggest memorisation.
 - **Conclusion:** No evidence that Gemini had prior knowledge of the target values; the response is an honest uninformed estimate and does not pose a leakage risk to the evaluation.

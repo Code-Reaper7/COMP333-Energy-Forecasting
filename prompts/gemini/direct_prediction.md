@@ -184,48 +184,48 @@ After the CSV block you may add a brief (max 10 lines) explanation of your appro
 
 ```csv
 row_id,prediction
-1,135.40
-2,82.50
-3,36.80
-4,55.80
-5,104.50
-6,43.20
-7,104.50
-8,107.50
-9,77.80
-10,50.80
+1,136.50
+2,78.50
+3,36.20
+4,54.80
+5,105.00
+6,42.50
+7,107.00
+8,108.50
+9,77.50
+10,53.00
 11,34.20
-12,87.00
-13,60.50
-14,113.80
-15,56.20
+12,85.50
+13,59.50
+14,113.00
+15,55.50
 16,36.80
-17,61.20
-18,107.80
-19,43.90
-20,56.40
-21,65.40
-22,107.50
-23,133.50
-24,26.40
-25,52.80
-26,53.20
-27,61.50
-28,104.20
-29,27.80
-30,63.80
+17,61.00
+18,107.50
+19,44.50
+20,56.50
+21,64.50
+22,107.00
+23,132.00
+24,25.80
+25,53.50
+26,52.00
+27,64.00
+28,98.50
+29,27.50
+30,60.50
 ```
 
-Approach & Assumptions:
-Each prediction combines the substation's lag_1 scaled by its historical hour-to-hour mean ratio (mean(h) / mean(h-1) from Table 2), blended with lag_24 (same hour, previous day) and lag_168 (same hour, previous week) to stabilize short-term noise.
-Because Table 2 shows an anomalous spike for substation A at hour 13 (159.39), row 4 (A, hour 14) uses a smoothed midday transition rather than the raw h14/h13 ratio.
-Mild upward adjustments were applied on unusually warm afternoons/evenings (e.g., rows 17, 21, 22, 27 with temperatures above 23 °C) to reflect cooling/AC demand relative to the shoulder-season baseline.
-No demand-response challenge events occur in these 30 rows (challenge_flag = 0).
+Approach & Assumptions
+Each prediction anchors on lag_1 scaled by the training-period substation hourly ratio (mean[hour] / mean[hour-1]) to capture the expected diurnal ramp, then blends lightly with lag_24 and lag_168 to dampen single-hour noise.
+For substation A at hour 14 (row 4), the hour-13 training mean spike (159.39) appears outlier-driven, so the hour-12 baseline was used for the hourly ratio instead.
+Temperature shifts relative to average_outside_temperature_lag_1 were applied directionally based on the U-shaped temperature curve (mild cooling raises load below ~15 °C; warming above ~20 °C increases afternoon cooling load).
+Softened morning ramps were assumed for weekend and holiday observations (rows 1 and 29). No demand-response challenge events occur in this sample (challenge_flag = 0).
 
 ## 3. Validation notes (added after the response)
 
 - Parsed with `src/llm_prediction.py` (`parse_direct_predictions()`): 30/30 rows, row_id 1-30 in order, one numeric prediction per row, no duplicates or missing values.
-- Predictions span 26.40–135.40 (mean 71.76) against actual held-out values 21.38–132.33 (mean 70.50), so the response is on the target's scale. All 30 answers are explicit point estimates and the reply does not claim access to the true values.
-- On the 30 shared evaluation records: **RMSE 6.4716**, MAE 4.9447, mean bias +1.25, max abs error 17.17 (substation RMSE: A 7.95, B 5.84, C 5.33). Same records: baseline 38.8619, Issue #3 final pipeline 6.9423, ChatGPT 9.6868.
-- The stated method (scaling `lag_1` by training-period hour-to-hour ratios, blending with `lag_24`/`lag_168`, smoothing the hour-13 row for substation A and applying mild warm-weather adjustments) is derived only from the training-period tables in the prompt; no withheld values were used.
-- This 30-record RMSE is slightly lower than the Issue #3 final pipeline on the same records (6.47 vs 6.94). With only 30 records this difference is small and is not evidence that the LLM generalises better; the pipeline's full-test RMSE is 9.2410 over 6,279 records.
+- Predictions span 25.80–136.50 (mean 71.29) against actual held-out values 21.38–132.33 (mean 70.50), so the response is on the target's scale. All 30 answers are explicit point estimates and the reply does not claim access to the true values.
+- On the 30 shared evaluation records: **RMSE 6.1746**, MAE 4.7436, mean bias +0.79, max abs error 15.90 (substation RMSE: A 6.67, B 6.24, C 5.57). Same records: baseline 38.8619, Issue #3 final pipeline 6.9423, ChatGPT 13.7160.
+- The stated method (anchoring on `lag_1` scaled by training-period hour-to-hour ratios, blending with `lag_24`/`lag_168`, smoothing the hour-13 transition for substation A and applying temperature adjustments) is derived only from the training-period tables in the prompt; no withheld values were used.
+- This 30-record RMSE is lower than the Issue #3 final pipeline on the same records (6.17 vs 6.94). With only 30 records this difference is small and is not evidence that the LLM generalises better; the pipeline's full-test RMSE is 9.2410 over 6,279 records.
