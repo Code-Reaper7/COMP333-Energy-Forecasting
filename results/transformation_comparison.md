@@ -15,6 +15,8 @@
 | Cleaning only (Issue #2) | 106.21 | −1.02 | 32.10 | −2.76 |
 | **Final: cleaning + transformation (`src/transformation.py`)** | **19.03** | **−88.20** | **9.24** | **−25.62** |
 
+> **Retrospective reference.** Like the Issue #1 baseline, these scores use the *observed* weather of the hour being predicted, which would not be available one hour ahead. They measure the effect of the transformations under the baseline's setup, not a deployable forecast. Issue #4 removes the same-hour weather columns.
+
 All were run in the same environment (repository `requirements.txt`: scikit-learn 1.10.0, pandas 3.1.2, NumPy 2.5.5) on the same rows, split and model. RMSE is on the original consumption scale; negative Δ = improvement.
 
 Every decision was made on **validation RMSE only**. Gemini's pipeline has the lowest test RMSE (8.68), but it is not selected, because its validation RMSE is clearly worse (27.53 vs. 18.79 on the same integrated data) and choosing by test score would be tuning on the test set. On test, the three pipelines are within 0.25 of each other.
@@ -36,7 +38,7 @@ The two models were not on equal tiers (paid vs. free), matching the team's setu
 
 ChatGPT built an **hour-ahead** forecast: to predict hour *t* it uses the meter reading from hour *t−1*. Gemini did the same (1-hour lag) without stating it. Neither framing was specified in the prompt, so we made this a deliberate decision rather than accepting it silently:
 
-- **Adopted: hour-ahead.** The Issue #1 baseline already uses *observed* weather at the predicted hour, which is only consistent with a very short horizon. A day-ahead forecast would need forecast weather.
+- **Adopted: hour-ahead.** The Issue #1 baseline already uses *observed* weather at the predicted hour, which is only consistent with a very short horizon. A day-ahead forecast would need forecast weather. Even one hour ahead, the observed weather of the predicted hour is not yet known, so the 19.03 / 9.24 result is a retrospective reference; Issue #4 drops those columns for the deployable feature set.
 - **Secondary result: day-ahead** (no input newer than 24 h). Measured with the same model: validation 33.76, test 14.49. ChatGPT's capping and sensor features did *not* help in that setting (validation 33.98 and 39.53). The day-ahead variant is harder and more realistic for planning demand-response events, but is not the project's main setting.
 
 The team (Issues #4 and #5) should build on the same hour-ahead setting.

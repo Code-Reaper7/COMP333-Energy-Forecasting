@@ -27,5 +27,5 @@ transformation,check_standard_scaling,check_not_applied,cleaned,validation,6486,
 transformation,check_standard_scaling,check_not_applied,cleaned,test,6279,9.21786381812214,34.865460372185865,-25.647596554063725,-0.023163498345617484
 transformation,check_one_hot_substation,check_not_applied,cleaned,validation,6486,19.026203222355267,107.2290579485461,-88.20285472619084,0.0
 transformation,check_one_hot_substation,check_not_applied,cleaned,test,6279,9.241027316467758,34.865460372185865,-25.624433055718107,0.0
-transformation,final,final,cleaned,validation,6486,19.026203222355267,107.2290579485461,-88.20285472619084,-88.20285472619084
-transformation,final,final,cleaned,test,6279,9.241027316467758,34.865460372185865,-25.624433055718107,-25.624433055718107
+transformation,final,final,cleaned,validation,6486,19.026203222355267,107.2290579485461,-88.20285472619084,
+transformation,final,final,cleaned,test,6279,9.241027316467758,34.865460372185865,-25.624433055718107,

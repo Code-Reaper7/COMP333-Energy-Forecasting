@@ -9,24 +9,40 @@ Forecast setting: hour-ahead (predict hour t using data observed up to t-1).
 
 Run from the repository root:
     python src/transformation.py
+or, e.g. in Colab with the repository root as the working directory:
+    from src.transformation import run_transformation, transform
 """
 
 from pathlib import Path
 import contextlib
+import importlib
 import io
 
 import numpy as np
 import pandas as pd
 
-from baseline import (
-    TARGET,
-    FEATURES as BASELINE_FEATURES,
-    split_data,
-    make_model,
-    prepare_features,
-    rmse,
-)
-from integration import integrate_data
+# Same import pattern as cleaning.py: works both as a script
+# (python src/transformation.py) and as a package (from src.transformation ...).
+if __package__:
+    from .baseline import (
+        TARGET,
+        FEATURES as BASELINE_FEATURES,
+        split_data,
+        make_model,
+        prepare_features,
+        rmse,
+    )
+    from .integration import integrate_data
+else:
+    from baseline import (
+        TARGET,
+        FEATURES as BASELINE_FEATURES,
+        split_data,
+        make_model,
+        prepare_features,
+        rmse,
+    )
+    from integration import integrate_data
 
 # Forecast setting: HOUR-AHEAD. To predict hour t we may use everything
 # observed up to and including hour t-1 (meter readings, sensors), plus the
@@ -69,9 +85,12 @@ def load_input():
     """
     with contextlib.redirect_stdout(io.StringIO()):
         integrated = integrate_data()
+    name = f"{__package__}.cleaning" if __package__ else "cleaning"
     try:
-        from cleaning import clean_data  # Issue #2
-    except ImportError:
+        clean_data = importlib.import_module(name).clean_data  # Issue #2
+    except ModuleNotFoundError as exc:
+        if exc.name != name:
+            raise  # cleaning.py exists but one of its own imports is broken
         print("cleaning.clean_data not found: using the integrated dataset")
         return integrated, integrated, "integrated"
     print("Input: Issue #2 cleaned dataset (cleaning.clean_data)")
@@ -244,6 +263,7 @@ def run_transformation():
     rows = []
 
     def record(step, decision, scores, base, prev):
+        """prev=None leaves delta_vs_previous_kept empty (summary row)."""
         for split, (n, score) in scores.items():
             rows.append({
                 "stage": "transformation",
@@ -255,7 +275,8 @@ def run_transformation():
                 "rmse": score,
                 "baseline_rmse": base[split][1],
                 "delta_vs_baseline": score - base[split][1],
-                "delta_vs_previous_kept": score - prev[split][1],
+                "delta_vs_previous_kept": (
+                    np.nan if prev is None else score - prev[split][1]),
             })
 
     # Reference point: the Issue #1 baseline on the integrated data. All
@@ -289,7 +310,7 @@ def run_transformation():
         scores = fn(df, **state)
         record(step, "check_not_applied", scores, base, best)
 
-    record("final", "final", best, base, base)
+    record("final", "final", best, base, None)
 
     results = pd.DataFrame(rows)
     print(results[[
