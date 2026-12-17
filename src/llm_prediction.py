@@ -89,6 +89,8 @@ PROMPT_FEATURES = [c for c in FINAL_FEATURES if c != "substation"]
 # to results/test_predictions.csv.  When that file exists it is used as the
 # "final_model" comparator; otherwise the Issue #3 final pipeline is retrained.
 ISSUE5_PREDICTIONS = RESULTS_DIR / "test_predictions.csv"
+ISSUE5_SUBSTATION_ERRORS = RESULTS_DIR / "substation_errors.csv"
+ISSUE5_FINAL_MODEL = RESULTS_DIR / "final_model.csv"
 
 # Six rows from the original electricity dataset (target withheld) used for the
 # dataset-awareness "complete the row" check.
@@ -510,13 +512,15 @@ def _fit_predict_baseline(integrated: pd.DataFrame, records_index) -> tuple[np.n
     return model.predict(prepare_features(subset)), {"model": model}
 
 
-def _fit_predict_final(transformed: pd.DataFrame, records_index) -> tuple[np.ndarray, str]:
-    """Final regression model on the Issue #3 prepared dataset.
+def _fit_predict_final(transformed: pd.DataFrame, records_index) -> tuple[np.ndarray, str, str]:
+    """Final regression model used as the Issue #6 comparison baseline.
 
-    If Issue #5 has written results/test_predictions.csv, its predictions are
-    used for the same records; otherwise the Issue #3 final pipeline
-    (log1p target, final feature set, HistGradientBoostingRegressor) is
-    retrained on the training split exactly as in src/transformation.py.
+    Issue #5 ("Modeling and Testing") now provides results/test_predictions.csv
+    plus results/final_model.csv and results/substation_errors.csv.  When
+    test_predictions.csv exists its predictions are used for the same 30
+    evaluation records, so baseline, Issue #5 final model, ChatGPT and Gemini
+    are scored on exactly the same rows.  If the Issue #5 files are absent, the
+    script falls back to retraining the Issue #3 final pipeline.
     """
     subset = transformed.loc[records_index]
     if ISSUE5_PREDICTIONS.exists():
@@ -528,7 +532,16 @@ def _fit_predict_final(transformed: pd.DataFrame, records_index) -> tuple[np.nda
         )
         if merged["predicted"].isna().any():
             raise ValueError("Issue #5 test_predictions.csv does not cover every evaluation record")
-        return merged["predicted"].to_numpy(), "results/test_predictions.csv (Issue #5)"
+        model_name = "Issue #5 final model"
+        if ISSUE5_FINAL_MODEL.exists():
+            fm = pd.read_csv(ISSUE5_FINAL_MODEL)
+            if len(fm) and "name" in fm.columns:
+                model_name = f"Issue #5 final model ({fm.iloc[0]['name']})"
+        return (
+            merged["predicted"].to_numpy(),
+            "results/test_predictions.csv (Issue #5)",
+            f"{model_name} — test predictions supplied by Issue #5; full-test RMSE in results/final_model.csv",
+        )
 
     train, _, _ = split_data(transformed)
     model = make_model()
@@ -537,7 +550,11 @@ def _fit_predict_final(transformed: pd.DataFrame, records_index) -> tuple[np.nda
         T.training_target(train, log_target=True, cap=False),
     )
     pred = np.expm1(model.predict(prepare_features(subset, FINAL_FEATURES)))
-    return pred, "src/transformation.py final pipeline (Issue #3 final feature set, log1p target) retrained here"
+    return (
+        pred,
+        "src/transformation.py final pipeline (Issue #3 final feature set, log1p target) retrained here",
+        "final regression model on the Issue #3 prepared dataset (log1p target)",
+    )
 
 
 def evaluate() -> pd.DataFrame:
@@ -554,7 +571,7 @@ def evaluate() -> pd.DataFrame:
         parse_info[key] = info
 
     baseline_pred, _ = _fit_predict_baseline(integrated, records_index)
-    final_pred, final_source = _fit_predict_final(transformed, records_index)
+    final_pred, final_source, final_note = _fit_predict_final(transformed, records_index)
 
     actual = records[TARGET].to_numpy(dtype=float)
 
@@ -582,8 +599,7 @@ def evaluate() -> pd.DataFrame:
         ("baseline_model", baseline_pred,
          "Issue #1 baseline (HistGradientBoostingRegressor, 13 features), trained on the integrated training split",
          "src/baseline.py"),
-        ("final_model", final_pred, final_source,
-         "final regression model on the Issue #3 prepared dataset (log1p target)"),
+        ("final_model", final_pred, final_source, final_note),
         ("chatgpt", llm_pred["chatgpt"],
          "prompts/chatgpt/direct_prediction.md",
          "direct LLM prediction, no access to test targets"),
@@ -649,6 +665,52 @@ def checks() -> None:
         final_rows = tcsv[tcsv["step"] == "final"].set_index("split")["rmse"]
         print(f"committed : validation={final_rows['validation']:.4f}, test={final_rows['test']:.4f}")
         print(f"difference: validation={fval_rmse - final_rows['validation']:+.2e}, test={ftest_rmse - final_rows['test']:+.2e}")
+
+    print("\n=== 3b. Issue #5 final model deliverables (results/test_predictions.csv, substation_errors.csv, final_model.csv) ===")
+    if ISSUE5_PREDICTIONS.exists():
+        tp = pd.read_csv(ISSUE5_PREDICTIONS)
+        required = ["timestamp_local", "substation", "actual", "predicted", "error"]
+        assert list(tp.columns) == required, f"unexpected test_predictions.csv columns: {list(tp.columns)}"
+        assert len(tp) == len(ftest), f"test_predictions rows {len(tp)} != test split {len(ftest)}"
+        tp["timestamp_local"] = pd.to_datetime(tp["timestamp_local"])
+        merge_cols = ["substation", "timestamp_local"]
+        check = ftest[merge_cols + [TARGET]].merge(
+            tp, on=merge_cols, how="outer", indicator=True, validate="one_to_one"
+        )
+        assert (check["_merge"] == "both").all(), "Issue #5 test_predictions keys do not match the Issue #1 test split"
+        assert np.allclose(check["actual"], check[TARGET], rtol=0, atol=1e-9), "Issue #5 actual values differ from repo test targets"
+        assert np.allclose(check["error"], check["predicted"] - check["actual"], rtol=0, atol=1e-9), "Issue #5 error column mismatch"
+        i5_rmse = float(np.sqrt(np.mean((check["actual"] - check["predicted"]) ** 2)))
+        i5_mae = float(np.mean(np.abs(check["actual"] - check["predicted"])))
+        i5_mape = float(np.mean(np.abs((check["actual"] - check["predicted"]) / check["actual"])) * 100)
+        from sklearn.metrics import r2_score
+        i5_r2 = float(r2_score(check["actual"], check["predicted"]))
+        print(f"Issue #5 test_predictions: rows={len(tp)}, keys match test split, actuals match repo target")
+        print(f"recomputed overall: RMSE={i5_rmse:.4f}, MAE={i5_mae:.4f}, MAPE={i5_mape:.4f}%, R2={i5_r2:.4f}")
+        if ISSUE5_FINAL_MODEL.exists():
+            fm = pd.read_csv(ISSUE5_FINAL_MODEL)
+            assert len(fm) >= 1
+            row = fm.iloc[0]
+            print(f"final_model.csv: {row['name']} | test_rmse={row['test_rmse']:.4f} test_mae={row['test_mae']:.4f} test_mape_pct={row['test_mape_pct']:.4f} test_r2={row['test_r2']:.4f}")
+            assert abs(i5_rmse - float(row["test_rmse"])) < 5e-4
+            assert abs(i5_mae - float(row["test_mae"])) < 5e-4
+            assert abs(i5_mape - float(row["test_mape_pct"])) < 5e-4
+            assert abs(i5_r2 - float(row["test_r2"])) < 5e-4
+        if ISSUE5_SUBSTATION_ERRORS.exists():
+            se = pd.read_csv(ISSUE5_SUBSTATION_ERRORS).set_index("substation")
+            for sub, group in check.groupby("substation"):
+                rm = float(np.sqrt(np.mean((group["actual"] - group["predicted"]) ** 2)))
+                ma = float(np.mean(np.abs(group["actual"] - group["predicted"])))
+                mp = float(np.mean(np.abs((group["actual"] - group["predicted"]) / group["actual"])) * 100)
+                r2 = float(r2_score(group["actual"], group["predicted"]))
+                print(f"substation {sub}: RMSE={rm:.4f} MAE={ma:.4f} MAPE={mp:.4f}% R2={r2:.4f}")
+                assert abs(rm - float(se.loc[sub, "rmse"])) < 5e-4
+                assert abs(ma - float(se.loc[sub, "mae"])) < 5e-4
+                assert abs(mp - float(se.loc[sub, "mape_pct"])) < 5e-4
+                assert abs(r2 - float(se.loc[sub, "r2"])) < 5e-4
+            print("substation_errors.csv matches recomputed per-substation metrics")
+    else:
+        print("results/test_predictions.csv not found — Issue #6 falls back to retraining the Issue #3 final pipeline")
 
     print("\n=== 4. RMSE formula / calculation check ===")
     y = btest[TARGET].to_numpy(dtype=float)
