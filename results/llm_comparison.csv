@@ -1,5 +1,5 @@
 model,prediction_source,evaluation_records,rmse,mae,note
 baseline_model,"Issue #1 baseline (HistGradientBoostingRegressor, 13 features), trained on the integrated training split",30,38.8619,24.9084,src/baseline.py
-final_model,"src/transformation.py final pipeline (Issue #3 final feature set, log1p target) retrained here",30,6.9423,5.2147,final regression model on the Issue #3 prepared dataset (log1p target)
+final_model,results/test_predictions.csv (Issue #5),30,9.0068,6.1854,Issue #5 final model (GB_conservative_subsample) — test predictions supplied by Issue #5; full-test RMSE in results/final_model.csv
 chatgpt,prompts/chatgpt/direct_prediction.md,30,13.716,10.5804,"direct LLM prediction, no access to test targets"
 gemini,prompts/gemini/direct_prediction.md,30,6.1746,4.7436,"direct LLM prediction, no access to test targets"
