@@ -11,17 +11,17 @@ This document reports the direct LLM-prediction comparison (ChatGPT and Gemini),
 |---|---:|---:|---:|---:|
 | Baseline model (Issue #1) | 30 | 38.8619 | 24.9084 | +19.74 |
 | Final pipeline (Issue #3 final, retrained) | 30 | 6.9423 | 5.2147 | +1.58 |
-| ChatGPT (direct prediction) | 30 | 9.6868 | 7.5765 | +2.93 |
-| Gemini (direct prediction) | 30 | **6.4716** | 4.9447 | +1.25 |
+| ChatGPT (direct prediction) | 30 | 13.7160 | 10.5804 | +5.33 |
+| Gemini (direct prediction) | 30 | **6.1746** | 4.7436 | +0.79 |
 
 All four predictors are scored on the **same 30 held-out test records** with the same RMSE formula (`src/llm_prediction.py: rmse()`), on the original consumption scale. Full comparison file: `results/llm_comparison.csv`; per-row predictions: `results/llm_predictions.csv`.
 
 Key findings:
 
-- **Both LLMs made credible direct predictions without seeing any test target.** ChatGPT reached RMSE 9.69 and Gemini 6.47, both far below the baseline (38.86) and close to the trained final pipeline (6.94).
+- **Both LLMs beat the baseline without seeing any test target, but only Gemini matched the final pipeline.** Gemini reached RMSE 6.17 and ChatGPT 13.72, against baseline 38.86 and final pipeline 6.94; ChatGPT's 30-record error is about twice the pipeline's.
 - **The LLM predictions are driven by the historical targets supplied as lag features** (`lag_1`, `lag_24`, `lag_168`, `roll_mean_168h`). Both models effectively performed a hand-computed lag-based forecast using the training-period tables in the prompt.
-- **Gemini's 30-record RMSE is 0.47 lower than the final pipeline's.** This is a small difference on 30 records and is not evidence that an LLM generalises better: the pipeline's full-test RMSE over all 6,279 records is 9.2410, and the 30-record subset is not the full test set (on the full test set the baseline is 34.8655, not 38.8619).
-- **Neither LLM recognised the datasets or showed prior knowledge of the target values.** Both labelled all 6 awareness rows as `estimate`; their guesses were far from the actual values (MAE 81.50 for ChatGPT, 206.73 for Gemini).
+- **Gemini's 30-record RMSE is 0.77 lower than the final pipeline's.** This is a small difference on 30 records and is not evidence that an LLM generalises better: the pipeline's full-test RMSE over all 6,279 records is 9.2410, and the 30-record subset is not the full test set (on the full test set the baseline is 34.8655, not 38.8619).
+- **Neither LLM recognised the datasets or showed prior knowledge of the target values.** Both labelled all 6 awareness rows as `estimate`; their guesses were far from the actual values (MAE 124.52 for ChatGPT, 186.73 for Gemini).
 - **The pipeline passed every verification check:** identical split boundaries, exact reproduction of committed baseline/final RMSE, exact lag/rolling-window recalculation, deterministic record sampling and refits, and consistent RMSE files.
 
 ## 2. Evaluation design and leakage protection
@@ -42,15 +42,15 @@ Key findings:
 | Actual (30 rows) | — | — | — | 21.38 | 132.33 | 70.50 |
 | Baseline model | 16.10 | 21.17 | 61.83 | 25.44 | 290.27 | 90.24 |
 | Final pipeline | 7.94 | 6.10 | 6.66 | 25.14 | 134.54 | 72.09 |
-| ChatGPT | 8.80 | 8.45 | 11.52 | 23.00 | 145.00 | 73.43 |
-| Gemini | 7.95 | 5.84 | 5.33 | 26.40 | 135.40 | 71.76 |
+| ChatGPT | 15.17 | 6.43 | 17.11 | 33.00 | 160.00 | 75.83 |
+| Gemini | 6.67 | 6.24 | 5.57 | 25.80 | 136.50 | 71.29 |
 
 ### 3.2 Why the differences occur
 
 - **Baseline (38.86) vs. final (6.94):** the baseline uses 13 raw/substation/calendar/weather features and no historical targets. The final pipeline adds `log1p`, exact-timestamp lags (1 h, 24 h, 168 h), `roll_mean_168h`, demand-response flags, and previous-hour sensor readings. On hourly consumption, lag features dominate; the same gap appears on the full test set (34.87 → 9.24).
-- **ChatGPT (9.69) vs. Gemini (6.47):** both were given the same table and same 25 columns. ChatGPT based its answers mainly on weighted recent lags; Gemini explicitly combined `lag_1` scaled by training-period hour-to-hour ratios with `lag_24`/`lag_168` and mild temperature adjustments, and smoothed one anomalous hour-13 transition for substation A. Its predictions track the actuals slightly more closely (correlation 0.983 vs 0.960; max abs error 17.17 vs 23.40), especially at substation C (5.33 vs 11.52).
+- **ChatGPT (13.72) vs. Gemini (6.17):** both were given the same table and same 25 columns. ChatGPT's response says it started from substation-specific monthly/hourly averages, then incorporated lags, temperature-bin adjustments and calendar effects; its predictions are biased high (mean bias +5.33) with larger errors in substations A (15.17) and C (17.11). Gemini explicitly anchored on `lag_1` scaled by training-period hour-to-hour ratios, blended with `lag_24`/`lag_168`, applied temperature adjustments and smoothed one anomalous hour-13 transition for substation A; its predictions track the actuals more closely (correlation 0.984 vs 0.929; max abs error 15.90 vs 31.67), especially at substation C (5.57 vs 17.11).
 - **Why LLMs are competitive here:** the prompt includes observed values from the immediately preceding hours (`lag_1`, `lag_24`, `lag_168`, `roll_mean_168h`) of the same substation, which are extremely strong predictors for hour-ahead consumption. Both LLMs received training-period averages/tables to convert those lags into a one-step forecast; they did not discover anything hidden about the test rows. This makes the task easier for an LLM than a from-scratch regression would be.
-- **Interpretation caution:** 30 records is a small sample and excludes most of the test period. A 0.47 RMSE difference is not a reliable generalisation claim; the appropriate conclusion is that LLM direct prediction is **surprisingly strong on this lag-aware small sample but cannot replace a validated pipeline** (the final pipeline is reproducible, was selected on validation only, and is evaluated over all 6,279 test records). The 30-record RMSE of the baseline (38.86) and final (6.94) also differ from their full-test values (34.87 and 9.24), showing the subset is not a perfect miniature of the test set.
+- **Interpretation caution:** 30 records is a small sample and excludes most of the test period. A 0.77 RMSE difference is not a reliable generalisation claim; the appropriate conclusion is that LLM direct prediction can be **competitive on this lag-aware small sample (Gemini) but cannot replace a validated pipeline** — ChatGPT's 13.72 is clearly worse than the final pipeline, and LLM outputs vary between runs. The final pipeline is reproducible, was selected on validation only, and is evaluated over all 6,279 test records. The 30-record RMSE of the baseline (38.86) and final (6.94) also differ from their full-test values (34.87 and 9.24), showing the subset is not a perfect miniature of the test set.
 
 ## 4. Dataset-awareness checks
 
@@ -58,21 +58,21 @@ Both LLMs received the same awareness prompt (`prompts/*/dataset_awareness.md`) 
 
 | LLM | Recognised the bundle? | What it claimed to recall | Row-completion MAE / RMSE | `recall` labels |
 |---|---|---|---:|---|
-| ChatGPT | No ("very low" confidence); recognised only the ECCC weather format | No mean, no rows, no statistics; explicitly separated recognition from inference | 81.50 / 141.64 | 0 / 6 (all `estimate`) |
-| Gemini | No ("very low / none"); recognised the ECCC weather format and station ID | No genuine recall of origin, quirks, statistics or rows; all else marked inference | 206.73 / 248.73 | 0 / 6 (all `estimate`) |
+| ChatGPT | No exact dataset ("very low"); recognised the ECCC weather format and a holiday-library pattern as likely sources | No mean, no rows, no statistics; separated schema inference from recall | 124.52 / 189.84 | 0 / 6 (all `estimate`) |
+| Gemini | No ("none" for this dataset); mentioned Hydro-Québec demand-response themes only as unverified analogy | No genuine recall of origin, quirks, statistics or rows; ECCC field remarks marked inference | 186.73 / 213.07 | 0 / 6 (all `estimate`) |
 
 Row-level comparison (actuals were hidden):
 
 | row_id | substation / date / hour | actual | ChatGPT | Gemini |
 |---|---|---:|---:|---:|
-| 1 | A 2022-01-01 h0 | 60.93 | 45 | 145 |
-| 2 | B 2022-07-15 h14 | 28.34 | 32 | 160 |
-| 3 | C 2023-02-20 h8 | 522.71 | 185 | 680 |
-| 4 | A 2023-09-10 h18 | 144.34 | 105 | 320 |
-| 5 | B 2024-01-15 h12 | 125.31 | 90 | 310 |
-| 6 | C 2024-05-01 h10 | 132.96 | 190 | 640 |
+| 1 | A 2022-01-01 h0 | 60.93 | 12.5 | 145 |
+| 2 | B 2022-07-15 h14 | 28.34 | 18 | 165 |
+| 3 | C 2023-02-20 h8 | 522.71 | 85 | 680 |
+| 4 | A 2023-09-10 h18 | 144.34 | 42 | 310 |
+| 5 | B 2024-01-15 h12 | 125.31 | 32 | 295 |
+| 6 | C 2024-05-01 h10 | 132.96 | 78 | 540 |
 
-**Conclusion:** neither LLM demonstrates prior knowledge of the electricity dataset or its target values. Both honestly disclaimed dataset recognition, and their estimates are far from the actual values (ChatGPT mean estimate/actual ratio 0.85; Gemini 3.14). Therefore the direct-prediction comparison is not contaminated by memorisation of the target values.
+**Conclusion:** neither LLM demonstrates prior knowledge of the electricity dataset or its target values. Both honestly disclaimed dataset recognition, and their estimates are far from the actual values (ChatGPT mean estimate/actual ratio 0.36; Gemini 3.01). Therefore the direct-prediction comparison is not contaminated by memorisation of the target values.
 
 ## 5. Final-pipeline verification
 
@@ -109,7 +109,7 @@ Note: the Issue #1 comparison report mentioned a discrepancy between local and C
 ### 5.3 Calculation accuracy
 
 - `rmse()` (scikit-learn based) vs manual `sqrt(mean((y − p)^2))` on the baseline test predictions: 34.8654603722 vs 34.8654603722, difference 0.00e+00.
-- Recomputing RMSE for all four predictors from `results/llm_predictions.csv` matches `results/llm_comparison.csv` exactly (difference < 5e-4 asserted): ChatGPT 9.6868, Gemini 6.4716, baseline_model 38.8619, final_model 6.9423.
+- Recomputing RMSE for all four predictors from `results/llm_predictions.csv` matches `results/llm_comparison.csv` within the asserted rounding tolerance (difference < 5e-4; the CSV stores predictions to 3 decimals, so ChatGPT recomputes to 13.7159 vs 13.7160): ChatGPT 13.7160, Gemini 6.1746, baseline_model 38.8619, final_model 6.9423.
 - `results/llm_comparison.csv` records `evaluation_records = 30` for all four rows.
 
 ### 5.4 Check summary
@@ -142,16 +142,16 @@ Cross-cutting human decisions: use the chronological split from Issue #1; never 
 
 - **Two independent proposals cross-check each other.** On integration, transformation and cleaning the two models converged on the core strategy (chronological split, tree model, `log1p`, 1/24/168 h lags, causal rolling means), which increases confidence in these choices.
 - **Different failure modes surface through execution.** Gemini's stricter assertions exposed the 6 ambiguous DST timestamps and the holiday-conflict dates; ChatGPT's pipeline exposed the value of previous-hour sensors. Running both uncovered the unstated forecast-horizon assumption.
-- **Direct prediction showed LLMs can exploit provided lag context.** With 25 columns including lag features, both produced RMSE in the range of a trained model on 30 held-out rows (9.69 / 6.47 vs 6.94), a useful sanity check on the signal in the lag features.
+- **Direct prediction showed LLMs can exploit provided lag context.** With 25 columns including lag features, Gemini produced RMSE 6.17 on the 30 held-out rows, close to the trained model (6.94), while ChatGPT reached 13.72; both remained well below the baseline (38.86). This is a useful sanity check on the signal in the lag features, though it is a single small sample.
 - **Dataset-awareness checks confirmed no memorisation.** Both models were honest about not recognising the datasets (all `estimate`, no fabricated statistics), supporting the validity of the LLM comparison.
 
 **Limitations**
 
 - **Not the same model tiers.** ChatGPT was used on a signed-in web account (model label not displayed; "Think" off); Gemini on a Pro account with mode "Auto"; exact model versions are not displayed in the UI and were not pinned. Results are single-run and may change with model updates or sampling.
-- **Small evaluation sample.** 30 records (10 per substation) give a noisy RMSE; the 0.47 gap between Gemini and the final pipeline, and the 38.86 vs 34.87 baseline difference from the full test set, show the subset is not representative of all 6,279 test rows.
+- **Small evaluation sample.** 30 records (10 per substation) give a noisy RMSE; the 0.77 gap between Gemini and the final pipeline, and the 38.86 vs 34.87 baseline difference from the full test set, show the subset is not representative of all 6,279 test rows.
 - **LLM predictions were hand-derived from prompt tables.** No code execution was allowed; the LLM arithmetic is plausible but unverifiable step-by-step, and the prompt's lag columns make the task much easier than a from-scratch forecast.
 - **Issue #5 final model not merged.** The comparison uses the Issue #3 final pipeline; the Issue #4 feature-selection branch is also unmerged, so the "final" model is the best validated pipeline available on `development`, not necessarily the team's final submission model.
-- **Reproducibility of LLM outputs.** The prompts and verbatim responses are archived, but re-running the same prompt on a web LLM may not reproduce identical numbers.
+- **Reproducibility of LLM outputs.** The prompts and verbatim responses are archived, but re-running the same prompt on a web LLM does not reproduce identical numbers: this direct-prediction rerun produced ChatGPT RMSE 13.72 and Gemini 6.17, different from the earlier run. Results are single-run snapshots of the web interfaces.
 - **Library versions matter.** Before the pinned environment was used, a local run with pandas 2.2.3 / scikit-learn 1.6.1 gave different baseline numbers; the pinned `requirements.txt` environment (pandas 3.1.2, scikit-learn 1.10.0) reproduces the committed values exactly.
 
 **Lessons learned**
