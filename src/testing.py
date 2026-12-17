@@ -1,92 +1,79 @@
 # --- NOTES ---
-
-
 # --- IMPORTS ---
-import time
 from pathlib import Path
 import matplotlib.pyplot as plt
 import pandas as pd
-from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
 
-from modeling import SUBSTATION_COL, TIME_COL, compute_metrics, load_split, models_info
+from modeling import (MODELS, RESULTS_DIR, SUBSTATION_COL, TIME_COL, build_model, compute_metrics, load_split)
+
 # --- CODE ---
 
 FINAL_MODEL_NAME = "GB_conservative_subsample"
-# Easily change which model is the best if we change the list of all models we tested
-
 BASELINE_RMSE = None
-# get the rmse from the baseline done in #1 when its done
 
 RESULTS_DIR = Path("results")
 FIGURES_DIR = RESULTS_DIR / "figures"
-# easily change these if the file / directory structure needs to change 
 
 def train_final_model():
-    """
-    Retrain the best model to get it
-    We have to retrain because the modeling and finding out the best model is in a seperate run
-    """
     
     X_train, y_train = load_split("train")
     X_val, y_val = load_split("val")
+    
     X = pd.concat([X_train, X_val])
     y = pd.concat([y_train, y_val])
 
-    info = next(m for m in models_info if m["name"] == FINAL_MODEL_NAME)
-    model = info["cls"](**info["params"])
-    if info["scale"]:
-        model = make_pipeline(StandardScaler(), model)
-    # get the model
-
-    model.fit(X, y)
-    # we already know this is the best model done in modeling.py
+    info = next(m for m in MODELS if m["name"] == FINAL_MODEL_NAME)
+    
+    model = build_model(info)
+    model.fit(pd.concat([X_train, X_val]), pd.concat([y_train, y_val]))
     
     return model, info
 
-
-def plot_predictions(preds):
-    """
-    do i group by substation? because each substation is a subgroup of the dataset so its basically 3 
-    """
+def save_figure(fig, filename):
     
-    # --- actual_vs_predicted 3 plots one per substation ---
+    fig.tight_layout()
+    fig.savefig(FIGURES_DIR / filename, dpi=150)
+    plt.close(fig)
+
+def plot_per_substation(preds, filename, figsize, draw):
+    
     groups = preds.groupby(SUBSTATION_COL)
-    fig, axes = plt.subplots(groups.ngroups, 1, figsize=(14, 4 * groups.ngroups), squeeze=False)
-    for ax, (name, g) in zip(axes[:, 0], groups):
-        ax.plot(g[TIME_COL], g["actual"], label="Actual", linewidth=0.8)
-        ax.plot(g[TIME_COL], g["predicted"], label="Predicted", linewidth=0.8, alpha=0.8)
-        ax.set_title(f"Substation {name}")
-        ax.set_ylabel("Energy consumed")
-        ax.legend()
-    fig.tight_layout()
-    fig.savefig(FIGURES_DIR / "actual_vs_predicted.png", dpi=150)
-    plt.close(fig)
+    width, height = figsize
+    fig, axes = plt.subplots(groups.ngroups, 1, figsize=(width, height * groups.ngroups), squeeze=False)
 
-    # --- scatter 3 plots for scatter actual vs predicted one for each substation ---
-    fig, axes = plt.subplots(groups.ngroups, 1, figsize=(7, 7 * groups.ngroups), squeeze=False)
-    for ax, (name, g) in zip(axes[:, 0], groups):
-        ax.scatter(g["actual"], g["predicted"], s=5, alpha=0.4)
-        limits = [g[["actual", "predicted"]].min().min(), g[["actual", "predicted"]].max().max()]
-        ax.plot(limits, limits, "k--", label="Perfect prediction")
+    for ax, (name, group) in zip(axes[:, 0], groups):
+        
+        draw(ax, group)
         ax.set_title(f"Substation {name}")
-        ax.set_xlabel("Actual")
-        ax.set_ylabel("Predicted")
         ax.legend()
-    fig.tight_layout()
-    fig.savefig(FIGURES_DIR / "scatter.png", dpi=150)
-    plt.close(fig)
 
-    # --- Boxplot of Error in the same plot grouped by substation ---
+    save_figure(fig, filename)
+    
+def draw_time_series(ax, group):
+    
+    ax.plot(group[TIME_COL], group["actual"], label="Actual", linewidth=0.8)
+    ax.plot(group[TIME_COL], group["predicted"], label="Predicted", linewidth=0.8, alpha=0.8)
+    ax.set_ylabel("Energy consumed")
+    
+def draw_scatter(ax, group):
+    
+    values = group[["actual", "predicted"]]
+    limits = [values.min().min(), values.max().max()]
+    
+    ax.scatter(group["actual"], group["predicted"], s=5, alpha=0.4)
+    ax.plot(limits, limits, "k--", label="Perfect prediction")
+    ax.set_xlabel("Actual")
+    ax.set_ylabel("Predicted")
+    
+def plot_error_boxplot(preds):
+    
     fig, ax = plt.subplots(figsize=(8, 5))
     preds.boxplot(column="error", by=SUBSTATION_COL, ax=ax)
+    
     ax.set_title("Prediction Error")
     ax.set_ylabel("Error (pred - actual)")
     fig.suptitle("")
-    fig.tight_layout()
-    fig.savefig(FIGURES_DIR / "errors_by_substation.png", dpi=150)
-    plt.close(fig)
-
+    save_figure(fig, "errors_by_substation.png")
 
 def run_issue_5_testing():
     
@@ -95,11 +82,8 @@ def run_issue_5_testing():
     model, info = train_final_model()
     X_test, y_test, meta = load_split("test", with_meta=True)
 
-    preds = meta.copy()
-    preds["actual"] = y_test
-    preds["predicted"] = model.predict(X_test)
+    preds = meta.assign(actual=y_test, predicted=model.predict(X_test))
     preds["error"] = preds["predicted"] - preds["actual"]
-    
     preds.to_csv(RESULTS_DIR / "test_predictions.csv", index=False)
 
     metrics = compute_metrics(preds["actual"], preds["predicted"])
@@ -113,15 +97,14 @@ def run_issue_5_testing():
 
     pd.DataFrame([final]).to_csv(RESULTS_DIR / "final_model.csv", index=False)
 
-    by_substation = pd.DataFrame(
-        {name: compute_metrics(g["actual"], g["predicted"]) for name, g in preds.groupby(SUBSTATION_COL)}
-    ).T
+    by_substation = pd.DataFrame({name: compute_metrics(g["actual"], g["predicted"]) for name, g in preds.groupby(SUBSTATION_COL)}).T
     
     by_substation.to_csv(RESULTS_DIR / "substation_errors.csv", index_label=SUBSTATION_COL)
 
-    plot_predictions(preds)
+    plot_per_substation(preds, "actual_vs_predicted.png", (14, 4), draw_time_series)
+    plot_per_substation(preds, "scatter.png", (7, 7), draw_scatter)
+    plot_error_boxplot(preds)
 
-    # print(pd.Series(final).to_string())
     print("\nErrors per substation:\n", by_substation)
 
 if __name__ == "__main__":
