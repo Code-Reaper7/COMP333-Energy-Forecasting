@@ -1,0 +1,7 @@
+step,retained,val_rows,test_rows,val_rmse,test_rmse,val_baseline_rmse,test_baseline_rmse,val_diff_from_baseline,test_diff_from_baseline,val_diff_from_prev,test_diff_from_prev
+0_baseline,True,6486,6279,107.2291,34.8655,107.2291,34.8655,0.0,0.0,0.0,0.0
+1_substation_and_categoricals,False,6486,6279,107.2291,34.8655,107.2291,34.8655,0.0,0.0,0.0,0.0
+2_temporal_features,True,6486,6279,105.4679,37.9989,107.2291,34.8655,-1.7612,3.1334,-1.7612,3.1334
+3_numerical_and_growth_features,False,6486,6279,105.4679,37.9989,107.2291,34.8655,-1.7612,3.1334,0.0,0.0
+4_lag_and_rolling_target,True,6486,6279,29.8282,39.5173,107.2291,34.8655,-77.4009,4.6518,-75.6397,1.5184
+5_log1p_target_and_scaling,True,6486,6279,27.5333,8.6777,107.2291,34.8655,-79.6958,-26.1878,-2.2949,-30.8396
