@@ -1,0 +1,54 @@
+feature,eligible,selected,reason,train_unique,train_missing,train_target_r,nearest_eligible_numeric,train_peer_r,permutation_delta_rmse,permutation_sd
+substation,True,True,Known station identity,3,0,,,,0.0635200022535443,0.028675053881557246
+date,False,False,Time key or trend outside Issue #3 input set,730,0,,,,,
+hour,True,True,Calendar information available in advance,24,0,0.08137619778666462,average_relative_humidity_lag_1,-0.3144761552961297,8.418934538981919,0.33333991367992966
+timestamp_local,False,False,Time key or trend outside Issue #3 input set,17280,0,,,,,
+connected_clients,False,False,Current-hour measurement unavailable at forecast origin,95,0,0.38645693560089495,,,,
+total_energy_consumed,False,False,Label only,51673,0,,,,,
+average_temperature_setpoint,False,False,Current-hour measurement unavailable at forecast origin,42956,0,0.27200718386934886,,,,
+average_inside_temperature,False,False,Current-hour measurement unavailable at forecast origin,48563,0,-0.30039447903130406,,,,
+connected_smart_tstats,False,False,Current-hour measurement unavailable at forecast origin,400,0,0.39173308827574976,,,,
+average_solar_radiance,False,False,Current-hour measurement unavailable at forecast origin,4509,0,-0.07872456802107317,,,,
+average_relative_humidity,False,False,Current-hour measurement unavailable at forecast origin,86,0,0.0024908843672880685,,,,
+average_snow_precipitation,False,False,Current-hour measurement unavailable at forecast origin,91,0,0.08064919726839813,,,,
+average_wind_speed,False,False,Current-hour measurement unavailable at forecast origin,676,0,0.04892723600602777,,,,
+average_outside_temperature,False,False,Current-hour measurement unavailable at forecast origin,627,0,-0.31705579679309565,,,,
+challenge_type,False,False,Event description outside Issue #3 input set,1,51480,,,,,
+challenge_flag,True,True,Pre-announced event schedule assumed available,2,0,0.03751451318954184,pre_post_challenge_flag,0.1622096411469929,5.752936969232602,0.1923843558899377
+pre_post_challenge_flag,True,True,Pre-announced event schedule assumed available,2,0,0.13461374605375662,average_outside_temperature_lag_1,-0.16393823358533877,4.475731480186711,0.16480014227216006
+month,True,True,Calendar information available in advance,12,0,-0.11243254496549164,average_temperature_setpoint_lag_1,-0.3470888719572036,0.01184010961514943,0.00302608428749185
+day,True,True,Calendar information available in advance,31,0,0.011451814837860471,is_holiday,-0.06889437330446936,-0.058519314525678115,0.018624352991689366
+day_of_week,True,True,Calendar information available in advance,7,0,-0.012018406449660141,is_holiday,-0.03957017652647086,0.06101169726191742,0.0057773416378793675
+month_cos,False,False,Rejected by Issue #3 validation,11,0,0.2804600924637368,,,,
+month_sin,False,False,Rejected by Issue #3 validation,11,0,0.1783724560799697,,,,
+day_of_week_cos,False,False,Rejected by Issue #3 validation,7,0,-0.0021228581376231486,,,,
+day_of_week_sin,False,False,Rejected by Issue #3 validation,7,0,0.010701809560089044,,,,
+is_weekend,True,True,Calendar information available in advance,2,0,0.008423150499581582,average_relative_humidity_lag_1,-0.03601569647786836,0.30685751415050644,0.019238943065770512
+is_holiday,True,False,Omitted by lowest validation RMSE subset: no_meter_holiday,2,0,-0.00871125441813582,calendar_is_holiday,0.9145609467059218,0.004386454474784784,0.002836723581002048
+weekend_holiday,False,False,Alternative calendar encoding outside Issue #3 input set,2,0,0.0032110148361803054,,,,
+hour_sin,False,False,Rejected by Issue #3 validation,21,0,-0.06295703272401666,,,,
+hour_cos,False,False,Rejected by Issue #3 validation,22,0,-0.07061793856518872,,,,
+weather_temp,False,False,"Observed during the forecast hour, no archived forecast supplied",586,0,-0.3224845862120388,,,,
+weather_humidity,False,False,"Observed during the forecast hour, no archived forecast supplied",88,0,0.030155419203335705,,,,
+weather_wind_speed,False,False,"Observed during the forecast hour, no archived forecast supplied",60,0,0.07043770666347247,,,,
+weather_dew_point,False,False,"Observed during the forecast hour, no archived forecast supplied",566,0,-0.3086046113888335,,,,
+calendar_year,False,False,Time key or trend outside Issue #3 input set,2,0,0.1721924088071241,,,,
+calendar_day_of_week,False,False,Alternative calendar encoding outside Issue #3 input set,7,0,,,,,
+calendar_is_weekend,False,False,Alternative calendar encoding outside Issue #3 input set,2,0,0.008423150499581582,,,,
+calendar_is_holiday,True,True,Calendar information available in advance,2,0,-0.022913027410203204,is_holiday,0.9145609467059218,0.001857629219447432,0.0005834425144517475
+calendar_holiday_name,False,False,Alternative calendar encoding outside Issue #3 input set,8,50706,,,,,
+official_holiday_name,False,False,Alternative calendar encoding outside Issue #3 input set,8,50706,,,,,
+official_local_name,False,False,Alternative calendar encoding outside Issue #3 input set,8,50706,,,,,
+lag_1,True,True,Past demand at this substation,50950,723,0.4097755193603517,roll_mean_168h,0.5857028295076285,74.59929577207319,0.3328696859727684
+lag_24,True,True,Past demand at this substation,51592,81,0.3939324514090704,roll_mean_168h,0.5936913577816477,17.44974987708441,0.6924421809079668
+lag_168,True,True,Past demand at this substation,51142,531,0.361379032633007,roll_mean_168h,0.5857434330096837,2.2009421616715144,0.24217962577091262
+roll_mean_24h,False,False,Rejected by Issue #3 validation,51820,3,0.5835958875874017,,,,
+roll_mean_168h,True,True,Past demand at this substation,51834,3,0.5797197629975163,connected_smart_tstats_lag_1,0.6564681605036041,4.212359418629196,0.2028134179045936
+connected_smart_tstats_lag_1,True,True,Prior-hour sensor reading,397,723,0.3943031054517945,roll_mean_168h,0.6564681605036041,0.5393118294940727,0.09505485806908577
+average_temperature_setpoint_lag_1,True,True,Prior-hour sensor reading,42270,723,0.2616816569089912,average_inside_temperature_lag_1,-0.7215590924105365,3.61920504628639,0.18747688566876664
+average_inside_temperature_lag_1,True,True,Prior-hour sensor reading,47840,723,-0.3080363940984247,average_outside_temperature_lag_1,0.8684954683934442,3.642046016446198,0.14787445492577908
+average_outside_temperature_lag_1,True,True,Prior-hour sensor reading,627,723,-0.3167554913313412,average_inside_temperature_lag_1,0.8684954683934442,0.8860008885565407,0.07912512371781263
+average_relative_humidity_lag_1,True,True,Prior-hour sensor reading,86,723,0.0031623370181046557,average_solar_radiance_lag_1,-0.4396875467139637,0.07377323912827904,0.0215160119892862
+average_wind_speed_lag_1,True,True,Prior-hour sensor reading,675,723,0.049404898270268956,average_relative_humidity_lag_1,-0.26429362483941277,0.09850202689495333,0.054134703581077206
+average_solar_radiance_lag_1,True,True,Prior-hour sensor reading,4509,723,-0.07947248850994824,average_relative_humidity_lag_1,-0.4396875467139637,0.5697344346141733,0.02911126334426792
+average_snow_precipitation_lag_1,True,True,Prior-hour sensor reading,91,723,0.07776022624189505,average_outside_temperature_lag_1,-0.14714040917805424,0.0033739520649298527,0.004400481020904397

@@ -1,0 +1,5 @@
+model,prediction_source,evaluation_records,rmse,mae,note
+baseline_model,"Issue #1 baseline (HistGradientBoostingRegressor, 13 features), trained on the integrated training split",30,38.86187133920677,24.908421543962486,src/baseline.py
+final_model,results/test_predictions.csv (corrected Issue #5),30,6.786002066660881,5.164393259135711,"Corrected Issue #5 model (HGB_issue4_incumbent), evaluated on the same 30-record sample"
+chatgpt,prompts/chatgpt/direct_prediction.md,30,13.715968428562526,10.580412461202195,Logged direct LLM estimates using training summaries and target-withheld inputs; includes observed same-hour weather
+gemini,prompts/gemini/direct_prediction.md,30,6.174587936682078,4.743555914335856,Logged direct LLM estimates using training summaries and target-withheld inputs; includes observed same-hour weather
