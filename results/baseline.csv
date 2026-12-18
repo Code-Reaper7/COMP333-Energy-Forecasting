@@ -1,0 +1,3 @@
+stage,split,records,rmse
+baseline,validation,6486,107.2290579485461
+baseline,test,6279,34.865460372185865
