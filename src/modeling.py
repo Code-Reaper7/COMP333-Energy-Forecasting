@@ -11,6 +11,7 @@ from sklearn.linear_model import ElasticNet, Lasso, LinearRegression, Ridge
 from sklearn.metrics import mean_absolute_error, mean_absolute_percentage_error, mean_squared_error, r2_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
+from sklearn.impute import SimpleImputer
 
 # --- CODE ---
 
@@ -30,9 +31,11 @@ AUDIT_CSV = Path("results/selected_features.csv")
 FALLBACK_CSV = Path("src/issue4_model_input.csv")
 
 try:
-    from src.feature_selection import load_selected_data as _load_selected_data
+    from feature_selection import load_selected_data as _load_selected_data
     
-except ImportError:
+except Exception as e:
+    
+    print(f"Could not import load_select_data: {e}")
     _load_selected_data = None
 
 def resolve_fallback(data_path_csv):
@@ -45,28 +48,29 @@ def resolve_fallback(data_path_csv):
 @cache
 def read_all(audit_path: Path = AUDIT_CSV, fallback_path: Path = FALLBACK_CSV):
     
-    if _load_selected_data is not None and audit_path.exist():
-        df, _ = _load_selected_data(path=str(audit_path))
+    if _load_selected_data is not None and audit_path.exists():
+        df, selected_cols = _load_selected_data(path=str(audit_path))
         df = df.copy()
         df[TIME_COL] = pd.to_datetime(df[TIME_COL])
+        keep_cols = list(
+            dict.fromkeys(
+                [TIME_COL, SUBSTATION_COL, TARGET]
+                + [c for c in selected_cols if c not in (TIME_COL, SUBSTATION_COL, TARGET)]
+            )
+        )
+        df = df[[c for c in keep_cols if c in df.columns]]
         
-        print("Using issue #4 function")
+        print("Using load_selected_data")
         
     else:
         
         csv_path = resolve_fallback(fallback_path)
         df = pd.read_csv(csv_path, parse_dates=[TIME_COL])
-        # feature_cols = [c for c in df.columns if c not in (TARGET, TIME_COL)]
         
         print("Using backup csv file")
     
     df = df.sort_values([TIME_COL, SUBSTATION_COL]).reset_index(drop=True)
-    return df #, list(feature_cols)
-
-    # df = pd.read_csv(DATA_PATH, parse_dates=[TIME_COL])
-    # df = df.sort_values([TIME_COL, SUBSTATION_COL]).reset_index(drop=True)
-    # d = pd.get_dummies(df[SUBSTATION_COL], prefix="substation", drop_first=True, dtype=int)
-    # return pd.concat([df, d], axis=1)
+    return df
 
 def load_split(split, with_meta=False):
 
@@ -137,11 +141,12 @@ def compute_metrics(y_true, y_pred):
 def build_model(info):
     
     model = info["cls"](**info["params"])
+    imputer = SimpleImputer(strategy="median")
     
     if info["family"] == "linear":
-        return make_pipeline(StandardScaler(), model)
+        return make_pipeline(imputer, StandardScaler(), model)
     
-    return model
+    return make_pipeline(imputer, model)
 
 def evaluate(info, splits):
     
