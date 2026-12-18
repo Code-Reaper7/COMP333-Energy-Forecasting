@@ -1,11 +1,13 @@
 """Issue #3: Data Transformation.
 
-Applies transformations to the integrated (or cleaned) dataset one step at a
+Applies transformations to the cleaned dataset one step at a
 time, retrains the Issue #1 baseline model after each step, and reports
 validation/test RMSE on the original consumption scale together with the
 difference from the baseline.
 
-Forecast setting: hour-ahead (predict hour t using data observed up to t-1).
+Forecast setting: rolling hour-ahead prediction. This preparation-stage
+benchmark retains same-hour observed weather as a retrospective proxy;
+Issue #4 excludes it for the stricter forecast-available model.
 
 Run from the repository root:
     python src/transformation.py
@@ -15,7 +17,6 @@ or, e.g. in Colab with the repository root as the working directory:
 
 from pathlib import Path
 import contextlib
-import importlib
 import io
 
 import numpy as np
@@ -77,24 +78,22 @@ CAP_QUANTILE = 0.999           # training-target cap per substation
 # ---------------------------------------------------------------------------
 
 def load_input():
-    """Return (integrated, input_df, source).
+    """Require the Issue #2 cleaned data, retaining raw data for the baseline."""
+    if __package__:
+        from .cleaning import clean_data
+    else:
+        from cleaning import clean_data
 
-    input_df is the Issue #2 cleaned dataset if cleaning.clean_data exists,
-    otherwise the integrated dataset. The integrated dataset is also returned
-    so the Issue #1 baseline can be reproduced as the reference point.
-    """
     with contextlib.redirect_stdout(io.StringIO()):
         integrated = integrate_data()
-    name = f"{__package__}.cleaning" if __package__ else "cleaning"
-    try:
-        clean_data = importlib.import_module(name).clean_data  # Issue #2
-    except ModuleNotFoundError as exc:
-        if exc.name != name:
-            raise  # cleaning.py exists but one of its own imports is broken
-        print("cleaning.clean_data not found: using the integrated dataset")
-        return integrated, integrated, "integrated"
-    print("Input: Issue #2 cleaned dataset (cleaning.clean_data)")
-    return integrated, clean_data(integrated), "cleaned"
+
+    cleaned = clean_data(integrated)
+
+    if len(integrated) != len(cleaned):
+        raise ValueError("Cleaning changed the number of records.")
+
+    print("Input: Issue #2 cleaned dataset")
+    return integrated, cleaned, "cleaned"
 
 
 def _lookup(df, column, hours):

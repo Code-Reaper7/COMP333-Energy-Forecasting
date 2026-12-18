@@ -505,17 +505,44 @@ The discrepancy in preliminary and student results has not been isolated experim
 
 The student has executed and reproduced the code and the integration diagnostics. The model, feature list, timestamp correction and split are LLM recommendations that remain subject to student/team review. This log does not claim that the student independently originated those decisions or performed a completed two-LLM comparison.
 
-## 6. Standardized two-LLM comparison — pending
+## 6. Final LLM Comparison and Implementation Decision
 
-Two separate standardized prompts (Data Integration and Baseline Regression Model) were prepared later to enable a fair comparison between ChatGPT and Gemini. They had not yet been submitted in a new ChatGPT comparison session at the time this log was prepared.
+The supplied ChatGPT and Gemini implementations were
+independently evaluated using the original project datasets.
 
-Append the actual standardized prompts, their full responses, the exact model labels displayed in each interface and the date after those sessions take place. Record the actual comparison and any subsequent corrections in `results/integration_baseline_comparison.md`. Do not represent proposed prompts as previously submitted prompts or invent any Gemini response.
+The ChatGPT implementation was retained because of its
+lower validation RMSE, verified integration integrity,
+native missing-value handling, and compatibility with
+subsequent data preparation stages.
 
-## 7. Related repository materials
+The official baseline results reproduced in the local
+project environment are:
+
+| Split | Records | RMSE |
+|---|---:|---:|
+| Training | 51,840 | — |
+| Validation | 6,486 | 107.229058 |
+| Test | 6,279 | 34.865460 |
+
+These results were reproduced during the final project
+verification and serve as the reference for subsequent
+pipeline stages.
+
+The baseline uses observed same-hour weather measurements.
+This is a retrospective evaluation assumption. Issue #4
+removes these measurements to establish a more realistic
+one-hour-ahead forecasting setup.
+
+The original interaction records are preserved. The exact
+model versions and submission of standardized prompts
+are documented only where verified.
+
+## 7. Related Repository Materials
 
 - `src/integration.py`
 - `src/baseline.py`
 - `results/baseline.csv`
 - `requirements.txt`
-- `prompts/gemini/integration_baseline.md` (pending completion)
-- `results/integration_baseline_comparison.md` (pending completion)
+- `prompts/gemini/integration_baseline.md`
+- `results/integration_baseline_comparison.md`
+- `results/verification.md`

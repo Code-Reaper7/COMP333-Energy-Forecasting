@@ -1,98 +1,83 @@
-# --- NOTES ---
-# --- IMPORTS ---
+"""Issue #5: model comparison on the validated Issue #4 feature set.
+
+The original candidate grid is retained and the Issue #4 incumbent is added.
+All candidates use log1p targets and are scored in the original units.
+Only the chronological training and validation partitions determine the winner.
+Run from the repository root: python src/modeling.py
+"""
 
 import time
 from pathlib import Path
 from functools import cache
+
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
+from sklearn.compose import ColumnTransformer, TransformedTargetRegressor, make_column_selector
+from sklearn.ensemble import GradientBoostingRegressor, HistGradientBoostingRegressor, RandomForestRegressor
+from sklearn.impute import SimpleImputer
 from sklearn.linear_model import ElasticNet, Lasso, LinearRegression, Ridge
 from sklearn.metrics import mean_absolute_error, mean_absolute_percentage_error, mean_squared_error, r2_score
 from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
-from sklearn.impute import SimpleImputer
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from threadpoolctl import threadpool_limits
 
-# --- CODE ---
+if __package__:
+    from .baseline import TARGET, prepare_features, split_data
+    from .feature_selection import load_selected_data
+else:
+    from baseline import TARGET, prepare_features, split_data
+    from feature_selection import load_selected_data
 
 RANDOM_STATE = 4022
-
 RESULTS_DIR = Path("results")
 RESULTS_PATH = RESULTS_DIR / "model_comparison.csv"
-
-TARGET = "total_energy_consumed"
+AUDIT_CSV = RESULTS_DIR / "selected_features.csv"
 TIME_COL = "timestamp_local"
 SUBSTATION_COL = "substation"
+TARGET_TRANSFORM = "log1p"
 
-TRAIN_END = pd.Timestamp("2024-01-01")
-VAL_END = pd.Timestamp("2024-04-01")
-
-AUDIT_CSV = Path("results/selected_features.csv")
-FALLBACK_CSV = Path("src/issue4_model_input.csv")
-
-try:
-    from feature_selection import load_selected_data as _load_selected_data
-    
-except Exception as e:
-    
-    print(f"Could not import load_select_data: {e}")
-    _load_selected_data = None
-
-def resolve_fallback(data_path_csv):
-    
-    if data_path_csv.exists():
-        return data_path_csv
-    else:
-        raise FileNotFoundError(f"Backup csv file not found at: {data_path_csv}")
 
 @cache
-def read_all(audit_path: Path = AUDIT_CSV, fallback_path: Path = FALLBACK_CSV):
-    
-    if _load_selected_data is not None and audit_path.exists():
-        df, selected_cols = _load_selected_data(path=str(audit_path))
-        df = df.copy()
-        df[TIME_COL] = pd.to_datetime(df[TIME_COL])
-        keep_cols = list(
-            dict.fromkeys(
-                [TIME_COL, SUBSTATION_COL, TARGET]
-                + [c for c in selected_cols if c not in (TIME_COL, SUBSTATION_COL, TARGET)]
-            )
-        )
-        df = df[[c for c in keep_cols if c in df.columns]]
-        
-        print("Using load_selected_data")
-        
-    else:
-        
-        csv_path = resolve_fallback(fallback_path)
-        df = pd.read_csv(csv_path, parse_dates=[TIME_COL])
-        
-        print("Using backup csv file")
-    
-    df = df.sort_values([TIME_COL, SUBSTATION_COL]).reset_index(drop=True)
-    return df
+def read_selected(audit_path=AUDIT_CSV):
+    """Require Issue #4's current output rather than a stale fallback CSV."""
+    if not Path(audit_path).exists():
+        raise FileNotFoundError("Run src/feature_selection.py first.")
+    df, selected_cols = load_selected_data(path=str(audit_path))
+
+    if df.duplicated([TIME_COL, SUBSTATION_COL]).any():
+        raise ValueError("Duplicate timestamp/substation keys in selected data.")
+    if TARGET in selected_cols or TIME_COL in selected_cols:
+        raise ValueError("Target or timestamp included among model predictors.")
+
+    print("Using Issue #4 selected features:", len(selected_cols))
+    return df, selected_cols
+
+
+def read_all(audit_path=AUDIT_CSV):
+    return read_selected(audit_path)[0]
+
+
+@cache
+def selected_partitions():
+    df, _ = read_selected()
+    train, val, test = split_data(df)
+    return {"train": train, "val": val, "test": test}
+
 
 def load_split(split, with_meta=False):
-
-    df = read_all()
-    t = df[TIME_COL]
-
-    if split == "train":
-        part = df[t < TRAIN_END]
-    elif split == "val":
-        part = df[(t >= TRAIN_END) & (t < VAL_END)]
-    elif split == "test":
-        part = df[t >= VAL_END]
-    else:
+    """Use exactly the Issue #4 predictors, including substation if selected."""
+    if split not in ("train", "val", "test"):
         raise ValueError(f"Unknown split: {split}")
 
-    X = part.drop(columns=[TARGET, TIME_COL, SUBSTATION_COL])
+    _, selected_cols = read_selected()
+    part = selected_partitions()[split]
+    X = prepare_features(part, selected_cols)
     y = part[TARGET]
 
     if with_meta:
-        return X, y, part[[TIME_COL, SUBSTATION_COL]]
-    
+        return X, y, part[[TIME_COL, SUBSTATION_COL]].copy()
     return X, y
+
 
 def linear(name, cls, **params):
     return {"name": name, "family": "linear", "cls": cls, "params": params}
@@ -108,6 +93,17 @@ def boosting(name, **params):
     return {"name": name, "family": "gradient_boosting", "cls": GradientBoostingRegressor, "params": params}
 
 MODELS = [
+    {
+        "name": "HGB_issue4_incumbent",
+        "family": "hist_gradient_boosting",
+        "cls": HistGradientBoostingRegressor,
+        "params": {
+            "categorical_features": "from_dtype",
+            "random_state": 42,
+            "max_iter": 100,
+            "early_stopping": False,
+        },
+    },
     linear("ols", LinearRegression),
     *[linear(f"ridge_a_{a}", Ridge, alpha=a) for a in (0.1, 1, 10, 100)],
     *[linear(f"lasso_a_{a}", Lasso, alpha=a, max_iter=10000) for a in (0.001, 0.01, 0.1)],
@@ -130,7 +126,6 @@ MODELS = [
 ]
 
 def compute_metrics(y_true, y_pred):
-    
     return {
         "rmse": float(np.sqrt(mean_squared_error(y_true, y_pred))),
         "mae": float(mean_absolute_error(y_true, y_pred)),
@@ -138,66 +133,86 @@ def compute_metrics(y_true, y_pred):
         "r2": float(r2_score(y_true, y_pred)),
     }
 
+
 def build_model(info):
-    
+    """Preserve the Issue #4 incumbent's preprocessing; encode other models."""
     model = info["cls"](**info["params"])
-    imputer = SimpleImputer(strategy="median")
-    
-    if info["family"] == "linear":
-        return make_pipeline(imputer, StandardScaler(), model)
-    
-    return make_pipeline(imputer, model)
+
+    if info["family"] == "hist_gradient_boosting":
+        # The Issue #4 estimator accepts categorical data and missing values
+        # without external imputation. Keep its configuration unchanged.
+        regressor = model
+    else:
+        numeric = SimpleImputer(strategy="median")
+        if info["family"] == "linear":
+            numeric = make_pipeline(numeric, StandardScaler())
+
+        preprocessor = ColumnTransformer([
+            ("numeric", numeric, make_column_selector(dtype_exclude="category")),
+            ("categorical", OneHotEncoder(handle_unknown="ignore", sparse_output=False),
+             make_column_selector(dtype_include="category")),
+        ], remainder="drop")
+
+        regressor = make_pipeline(preprocessor, model)
+
+    # fit uses log1p(y); predict applies expm1 automatically.
+    return TransformedTargetRegressor(
+        regressor=regressor,
+        func=np.log1p,
+        inverse_func=np.expm1,
+    )
+
 
 def evaluate(info, splits):
-    
     model = build_model(info)
-
-    start = time.time()
-    
+    start = time.perf_counter()
     model.fit(*splits["train"])
-    
+
+    columns = list(splits["train"][0].columns)
     row = {
         "name": info["name"],
         "family": info["family"],
         "params": str(info["params"]),
-        "duration": round(time.time() - start, 2),
+        "target_transform": TARGET_TRANSFORM,
+        "n_features": len(columns),
+        "features": "|".join(columns),
+        "train_rows": len(splits["train"][0]),
+        "val_rows": len(splits["val"][0]),
+        "duration": round(time.perf_counter() - start, 2),
     }
-    
+
     for split, (X, y) in splits.items():
-        
         for metric, value in compute_metrics(y, model.predict(X)).items():
             row[f"{split}_{metric}"] = value
 
-    print(f"{row['name']:<25} train_rmse: {row['train_rmse']:.4f} val_rmse: {row['val_rmse']:.4f}")
+    print(f"{row['name']:<25} train_rmse: {row['train_rmse']:.4f} "
+          f"val_rmse: {row['val_rmse']:.4f}", flush=True)
     return row
 
+
 def run_issue_5():
-    
+    # Load only training and validation for model comparison.
     splits = {split: load_split(split) for split in ("train", "val")}
-    
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    
     results = []
 
-    for info in MODELS:
-        
-        try:
-            results.append(evaluate(info, splits))
-        
-        except Exception as e:
-            raise RuntimeError(f"Model {info['name']} failed") from e
+    with threadpool_limits(limits=1):
+        for info in MODELS:
+            try:
+                results.append(evaluate(info, splits))
+            except Exception as e:
+                raise RuntimeError(f"Model {info['name']} failed") from e
 
-        pd.DataFrame(results).to_csv(RESULTS_PATH, index=False)
-    
-    results_df = pd.DataFrame(results).sort_values("val_rmse", ascending=True)
+            pd.DataFrame(results).to_csv(RESULTS_PATH, index=False)
+
+    results_df = pd.DataFrame(results).sort_values("val_rmse", kind="stable")
     results_df.to_csv(RESULTS_PATH, index=False)
-    
-    print("\nBest candidate:\t", results_df.iloc[0]["name"])
+    print("\nBest candidate:", results_df.iloc[0]["name"])
+    print("Validation RMSE:", results_df.iloc[0]["val_rmse"])
+    return results_df
+
 
 if __name__ == "__main__":
-
-    start = time.time()
-    
+    start = time.perf_counter()
     run_issue_5()
-    
-    print(f"Total Duration: {round(time.time() - start, 2)}")
+    print(f"Total duration: {time.perf_counter() - start:.2f}s")

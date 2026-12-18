@@ -125,7 +125,7 @@ Although Gemini's test RMSE is lower, the held-out test result must not be used 
 - Gemini's CSV upsert operation is not directly compatible with the project's existing two-row-per-stage schema. If used unchanged on the existing CSV, deduplication by stage could delete one of the baseline split rows. We did not overwrite the existing results.
 - The two model configurations and input sets differ, so the RMSE difference cannot be attributed solely to the inclusion of weather features or to any particular hyperparameter.
 
-## 5. Proposed final decisions for student/team review
+## 5. Final Implementation Decisions
 
 | Decision | Rationale |
 |---|---|
@@ -143,4 +143,22 @@ The student/team should confirm these decisions. This document distinguishes mea
 
 The two LLMs converged on the basic integration strategy, chronological split and regression model family but differed on timestamp representation, schema size, preprocessing and predictor availability. Actual execution exposed a contradiction in Gemini's integration assertions and confirmed that its holiday-conflict analysis contributed useful additional evidence. The baseline comparison also showed why model choice must reflect validation performance and the intended forecasting setup rather than held-out test performance alone.
 
-The two responses and experimental comparisons are now documented. The remaining work is to confirm the displayed Gemini model version, finalize human decisions, run the agreed pipeline in Colab and complete peer review.
+## 7. Final Verification Status
+
+The selected integration and baseline implementations
+were successfully reproduced during final project
+verification.
+
+The integrated dataset contains 64,605 records and
+42 columns. The official baseline validation RMSE
+is 107.229058 and the test RMSE is 34.865460.
+
+These values are used consistently throughout the
+subsequent pipeline stages in the local project environment.
+
+The detailed reproducibility checks are documented in
+`results/verification.md`.
+
+The exact Gemini model version remains unverified.
+Final Colab environment verification is documented
+separately.

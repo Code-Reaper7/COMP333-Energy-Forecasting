@@ -5,25 +5,23 @@ prediction. Event schedules must be known in advance. See the two CSVs in
 results/ for validation trials, final scores and the complete column audit.
 """
 from pathlib import Path
-import sys
 
 import numpy as np
 import pandas as pd
 from sklearn.inspection import permutation_importance
 from threadpoolctl import threadpool_limits
 
-# PR #9 imports baseline and integration as top-level modules. Also support
-# importing this file as src.feature_selection from the Colab notebook.
+# Support both standalone execution and package imports in Colab.
 if __package__:
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-try:
+    from .baseline import FEATURES, TARGET, make_model, prepare_features, rmse, split_data
+    from .cleaning import clean_data, fit_cleaner, transform_data
+    from .integration import integrate_data
+    from .transformation import CHALLENGE, LAG_FEATURES, SENSOR_FEATURES, transform
+else:
     from baseline import FEATURES, TARGET, make_model, prepare_features, rmse, split_data
-    from cleaning import clean_data
+    from cleaning import clean_data, fit_cleaner, transform_data
     from integration import integrate_data
     from transformation import CHALLENGE, LAG_FEATURES, SENSOR_FEATURES, transform
-finally:
-    if __package__:
-        sys.path.pop(0)
 
 KEYS = ["substation", "timestamp_local"]
 # Freeze Issue #3's validation decisions at 48828d6. Its model used log1p(y)
@@ -173,15 +171,23 @@ def check_seasons():
     separately inside each fold. Only the pre-2024 history enters transform.
     """
     history = split_data(integrate_data())[0]
-    history = transform(clean_data(history))
     locked = [c for c in ELIGIBLE if c != "is_holiday"]
     core = ["substation", "hour", "day_of_week", "month", *LAG_FEATURES,
             "roll_mean_168h", "calendar_is_holiday", *CHALLENGE]
     t = history["timestamp_local"]
     rows = []
     for q in pd.period_range("2023Q1", "2023Q4", freq="Q"):
-        train = history[t < q.start_time]
-        val = history[(t >= q.start_time) & (t < (q + 1).start_time)]
+        fold_train = history[t < q.start_time]
+        fold_history = history[t < (q + 1).start_time]
+
+        # Fit cleaning only on the earlier part of this fold.
+        fold_data = transform(transform_data(fold_history, fit_cleaner(fold_train)))
+        fold_time = fold_data["timestamp_local"]
+        train = fold_data[fold_time < q.start_time]
+        val = fold_data[
+            (fold_time >= q.start_time) &
+            (fold_time < (q + 1).start_time)
+        ]
         # Gemini did not specify a count. Use the four largest raw variances
         # as a literal diagnostic only: variance is sensitive to sensor units.
         sensors = train[SENSOR_FEATURES].var().nlargest(4).index.tolist()

@@ -1,0 +1,2 @@
+name,family,params,test_rmse,test_mae,test_mape_pct,test_r2
+GB_conservative,gradient_boosting,"{'learning_rate': 0.05, 'n_estimators': 500, 'max_depth': 3, 'random_state': 4022}",48.338373332039644,9.803746112844387,17.02246511737469,-0.17090799043643323

@@ -3,7 +3,7 @@
 - **Course:** COMP 333, Concordia University
 - **Project:** Electricity Consumption Prediction in Québec
 - **LLM:** Google Gemini (as identified by the student)
-- **Exact model/version:** Not yet supplied by the student; record the displayed model label before submission.
+- **Exact model/version:** Not independently verified.
 - **Response received:** December 15, 2026
 - **Status:** Both integration and baseline regression code received and independently tested. Exact Gemini model/version remains unconfirmed.
 
@@ -627,3 +627,18 @@ The code ran successfully when imported as directed. The existing ChatGPT baseli
 
 See `results/integration_baseline_comparison.md` for the full two-LLM comparison.
 
+## Final Implementation Decision
+
+The Gemini implementation was retained as experimental
+evidence and was compared with the ChatGPT implementation.
+
+The project retained the ChatGPT baseline based on
+validation performance, integration integrity and
+compatibility with subsequent pipeline stages.
+
+The final verification confirmed the integrated dataset
+contains 64,605 records and reproduced the official
+baseline validation RMSE of 107.229058 and test RMSE
+of 34.865460.
+
+See `results/verification.md` for the final verification.

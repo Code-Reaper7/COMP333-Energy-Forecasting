@@ -1,5 +1,10 @@
 # Issue #5 — Model Training, Evaluation & Testing — Gemini
 
+> **Final revision notice:** This document preserves the
+> original Issue #5 experiment. The initial modeling
+> results were superseded by the corrected implementation
+> described in the Final Model Revision section below.
+
 ## LLM
 Google Gemini
 
@@ -64,3 +69,86 @@ The 23-model training/evaluation pipeline (`src/modeling.py`) and final test eva
 | `GB_conservative` (`src/modeling.py`, 23-model suite)              | Train      | 42.911782 | From `model_comparison.csv` (MAE: `14.07` / MAPE: `~11.48%` if included; R²: high training fit)      |
 | `GB_conservative` (`src/modeling.py`, 23-model suite)              | Validation | 20.774408 | Lowest validation RMSE across all 23 models (MAE: `14.463138`, MAPE: `9.645489%`, R²: `0.950279`)    |
 | `GB_conservative` (`src/testing.py`, refitted on train + val)      | Test       | 48.338373 | From `final_model.csv` across `6,279` records (MAE: `9.803746`, MAPE: `17.022465%`, R²: `-0.170908`) |
+
+## Final Model Revision — December 18, 2026
+
+Following the final project review, the modeling and
+testing pipeline was corrected to ensure consistency
+with Issues #1–4.
+
+### Corrections Applied
+
+- Removed dependency on the static Issue #4 fallback CSV.
+- Loaded the selected features directly from the pipeline.
+- Preserved the original chronological data splits.
+- Included the Issue #4 HistGradientBoostingRegressor
+  as the incumbent candidate.
+- Evaluated 24 model candidates using validation RMSE.
+- Preserved the log1p target transformation and converted
+  predictions back to the original consumption scale.
+- Selected the best model using validation RMSE only.
+- Calculated baseline improvement automatically.
+
+These revisions were implemented with additional
+ChatGPT assistance and validated through local execution.
+
+### Final Selected Model
+
+| Parameter | Value |
+|---|---|
+| Model | HistGradientBoostingRegressor |
+| Selected candidate | HGB_issue4_incumbent |
+| Selected features | 21 |
+| Random state | 42 |
+| Training records | 51,840 |
+| Validation records | 6,486 |
+| Test records | 6,279 |
+| Fit partition | Training only |
+
+### Final Evaluation Results
+
+| Metric | Result |
+|---|---:|
+| Validation RMSE | 18.356529 |
+| Test RMSE | 9.200685 |
+| Test MAE | 6.865740 |
+| Test MAPE | 10.4942% |
+| Test R² | 0.957579 |
+| Original baseline RMSE | 34.865460 |
+| RMSE improvement | 73.61% |
+
+### Substation-Level Results
+
+| Substation | RMSE | MAE | R² |
+|---|---:|---:|---:|
+| A | 8.116509 | 6.104074 | 0.892800 |
+| B | 7.264428 | 5.507913 | 0.826352 |
+| C | 11.632204 | 8.985234 | 0.934643 |
+
+### Human Judgment and Final Decision
+
+The previous GradientBoostingRegressor implementation
+failed to outperform the original baseline on the test
+partition.
+
+The corrected modeling experiment included the existing
+Issue #4 model as a candidate. It achieved the lowest
+validation RMSE among the 24 evaluated candidates and
+was therefore retained as the final model.
+
+Modeling did not produce an improvement over the Issue #4
+incumbent itself. The final model maintains its performance
+while outperforming the original baseline.
+
+The original results are preserved in
+`results/issue5_initial/` for transparency.
+
+### Final Deliverables
+
+- `src/modeling.py`
+- `src/testing.py`
+- `results/model_comparison.csv`
+- `results/final_model.csv`
+- `results/test_predictions.csv`
+- `results/substation_errors.csv`
+- `results/verification.md`

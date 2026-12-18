@@ -2,7 +2,7 @@
 
 **Course:** COMP 333 · **Project:** Electricity Consumption Prediction in Québec · **Date:** December 16, 2026
 
-> **Input data:** the final pipeline runs on the **cleaned** dataset from Issue #2 (`cleaning.clean_data()`: training-fitted weather imputation, empty precipitation column dropped, all rows and targets kept). The ChatGPT/Gemini comparison runs (sections 1–6) were done before cleaning was available and use the **integrated** dataset, so they are compared with our pipeline on the same integrated data. Without `src/cleaning.py` the script falls back to the integrated data.
+> **Input data:** the final pipeline runs on the **cleaned** dataset from Issue #2 (`cleaning.clean_data()`: training-fitted weather imputation, empty precipitation column dropped, all rows and targets kept). The ChatGPT/Gemini comparison runs (sections 1–6) were done before cleaning was available and use the **integrated** dataset, so they are compared with our pipeline on the same integrated data. The final implementation requires the Issue #2 cleaning pipeline to ensure consistent preprocessing across all subsequent stages
 
 ## 1. Summary
 
@@ -111,10 +111,31 @@ Yes, modestly. Both independently recommended the same core (log target, 1/24/16
 
 **Did the LLMs already know the dataset?** ChatGPT located the dataset's source repository and its note on the 32.2 MWh anomaly, with search-result links, which suggests web search rather than prior knowledge. Gemini's answer used only the information in the prompt and showed no dataset-specific knowledge.
 
-## 9. Limitations and next steps
+## 9. Limitations and Final Pipeline Decisions
 
-- The final pipeline is 0.24 worse on validation with cleaning than without; Issue #4 may want to compare median-imputed weather with leaving the values missing.
-- The baseline uses observed same-hour weather; a production forecast would need weather forecasts.
-- ChatGPT (paid) and Gemini (free) were not on equal model tiers.
-- The LLM comparison runs used the integrated data, since cleaning was not available at the time.
-- Pass to Issue #4: dropping `calendar_is_holiday` gave −0.10 validation on integrated data.
+- The transformation pipeline produced a validation RMSE
+  of 19.026203 and a test RMSE of 9.241027.
+
+- Observed same-hour weather was retained for comparison
+  with the original baseline. Issue #4 excluded these
+  measurements to establish a more realistic forecasting
+  setup.
+
+- ChatGPT and Gemini were evaluated using different
+  subscription tiers, which may affect the comparison.
+
+- The independent LLM experiments used integrated data
+  because the cleaning pipeline was not available at
+  the time.
+
+- The final implementation requires the Issue #2 cleaned
+  dataset and preserves all 64,605 records.
+
+- Transformation decisions were based on validation RMSE,
+  not test RMSE.
+
+- Issue #4 subsequently selected 21 predictors, achieving
+  a validation RMSE of 18.356529 and a test RMSE of 9.200685.
+
+- Final results and reproducibility checks are documented
+  in `results/verification.md`.

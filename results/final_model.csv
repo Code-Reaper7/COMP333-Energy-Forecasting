@@ -1,2 +1,2 @@
-name,family,params,test_rmse,test_mae,test_mape_pct,test_r2
-GB_conservative,gradient_boosting,"{'learning_rate': 0.05, 'n_estimators': 500, 'max_depth': 3, 'random_state': 4022}",48.338373332039644,9.803746112844387,17.02246511737469,-0.17090799043643323
+name,family,params,target_transform,fit_split,train_rows,test_rows,n_features,val_rmse,test_rmse,test_mae,test_mape_pct,test_r2,baseline_rmse,delta_vs_baseline,improvement_pct,feature_selection_rmse,delta_vs_feature_selection
+HGB_issue4_incumbent,hist_gradient_boosting,"{'categorical_features': 'from_dtype', 'random_state': 42, 'max_iter': 100, 'early_stopping': False}",log1p,train_only,51840,6279,21,18.35652850820191,9.200684968515615,6.8657402805093195,10.494173223074588,0.9575791830532854,34.865460372185865,-25.664775403670248,73.61088920008777,9.200684968515615,0.0
